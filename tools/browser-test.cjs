@@ -41,13 +41,41 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
   await ev(`Game.load(1)`); await sleep(200);
   const box = await ev(`(()=>{const r=document.getElementById('cv').getBoundingClientRect();const s=Math.min(r.width/400,r.height/700);return {l:r.left+(r.width-400*s)/2,t:r.top+(r.height-700*s)/2,s}})()`);
   const W = (x, y) => [box.l + x * box.s, box.t + y * box.s];
-  const a = W(60, 240), b = W(260, 330);
-  await mouse('mousePressed', ...a);
-  for (let i = 1; i <= 20; i++) await mouse('mouseMoved', a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20);
-  await mouse('mouseReleased', ...b);
-  const nLines = await ev(`Game.level && document.getElementById('inkBar').style.width`);
-  console.log('fare çizimi sonrası mürekkep çubuğu:', nLines);
+  const dragPath = async (pts) => {                 // dünya koordinatlarında bas–sürükle–bırak
+    await mouse('mousePressed', ...W(...pts[0]));
+    for (let k = 1; k < pts.length; k++) for (let i = 1; i <= 10; i++)
+      await mouse('mouseMoved', ...W(pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * i / 10, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * i / 10));
+    await mouse('mouseReleased', ...W(...pts[pts.length - 1]));
+  };
+  const L = async () => (await ev(`JSON.stringify(Game.lines)`));
+  const len = s => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]);
+  const check = (name, cond) => { console.log((cond ? 'TAMAM ' : 'HATA  ') + name); if (!cond) errors.push(name); };
+  // a) dalgalı sürükleme bile düz A–B çizgisi olmalı
+  await dragPath([[60, 240], [150, 200], [200, 380], [260, 330]]);
+  let ls = JSON.parse(await L());
+  check(`çizim düz doğru parçası (${JSON.stringify(ls)})`, ls.length === 1 && ls[0].length === 2 && Math.abs(ls[0][0][0] - 60) < 1 && Math.abs(ls[0][1][0] - 260) < 1);
+  check('yeni çizgi seçili', await ev(`Game.sel`) === 0);
   await shot('01-drawn');
+  // b) B ucunu sürükle → merkez etrafında döner, uzunluk sabit
+  const L0 = len(ls[0]);
+  await dragPath([[260, 330], [230, 400], [180, 420]]);
+  ls = JSON.parse(await L());
+  const c0 = [160, 285], c1 = [(ls[0][0][0] + ls[0][1][0]) / 2, (ls[0][0][1] + ls[0][1][1]) / 2];
+  check(`döndürme: uzunluk korundu (${L0.toFixed(1)} → ${len(ls[0]).toFixed(1)}) ve merkez sabit`, Math.abs(len(ls[0]) - L0) < 0.5 && Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) < 0.5);
+  check(`döndürme: B ucu imleç yönünde (${ls[0][1].map(Math.round)})`, ls[0][1][1] > 380);
+  await mouse('mousePressed', ...W(...ls[0][1])); await mouse('mouseMoved', ...W(250, 330)); await shot('01b-rotating'); await mouse('mouseReleased', ...W(250, 330));
+  ls = JSON.parse(await L());
+  // c) ortadan sürükle → taşınır
+  const before = ls[0].map(p => [...p]);
+  await dragPath([[160, 285], [190, 255]]);
+  ls = JSON.parse(await L());
+  check('taşıma: +30,-30 kaydı', Math.abs(ls[0][0][0] - before[0][0] - 30) < 1 && Math.abs(ls[0][0][1] - before[0][1] + 30) < 1);
+  // d) boş alana tıkla → seçim kalkar; kısa sürükleme çizgi oluşturmaz
+  await dragPath([[330, 120], [345, 125]]);
+  check('kısa çizgi reddedildi', JSON.parse(await L()).length === 1 && await ev(`Game.sel`) === -1);
+  // e) topun içinden geçen çizgi reddedilir
+  await dragPath([[60, 70], [200, 70]]);
+  check('topa değen çizgi reddedildi', JSON.parse(await L()).length === 1);
   await ev(`Game.drop()`); await sleep(500); await shot('02-falling');
   for (let i = 0; i < 40 && await ev(`Game.state`) === 'run'; i++) await sleep(150);
   console.log('fare çizimiyle sonuç:', await ev(`Game.state`));

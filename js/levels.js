@@ -3,11 +3,11 @@
 (function (root) {
   const LEVELS = [
     // ---- Öğretici ----
-    { id: 1, name: 'First Line', hint: 'Draw a line under the ball, then press Drop.',
+    { id: 1, name: 'First Line', hint: 'Drag to draw a line. Drag its end dots to rotate it, then press Drop.',
       ball: [110, 70], goal: { x: 300, y: 600, r: 34 }, ink: 500, obstacles: [] },
     { id: 2, name: 'The Other Way', hint: 'The tilt of the line sets the direction.',
       ball: [290, 70], goal: { x: 90, y: 610, r: 34 }, ink: 500, obstacles: [] },
-    { id: 3, name: 'Two Ramps', hint: 'You can draw more than one line.',
+    { id: 3, name: 'Two Ramps', hint: 'You can draw more than one line. Drag a line by its middle to move it.',
       ball: [80, 70], goal: { x: 90, y: 620, r: 34 }, ink: 600,
       obstacles: [{ type: 'wall', a: [40, 330], b: [230, 330] }] },
     { id: 4, name: 'Bounce', hint: 'A steep fall bounces back up. Aim the bounce.',

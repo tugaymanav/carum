@@ -1,4 +1,6 @@
-// Inkfall — oyun döngüsü, çizim, arayüz.
+// Inkfall — oyun döngüsü, çizgi düzenleme, arayüz.
+// Çizgiler düz doğru parçasıdır: bas (A) → sürükle → bırak (B). Seçili çizginin ucunu sürükle: merkezi etrafında döner
+// (uzunluk/mürekkep sabit). Ortasından sürükle: taşınır. Fare tekerleği: döndürür.
 (function () {
   const Ph = window.Physics, P = Ph.P, LEVELS = window.LEVELS;
   const $ = id => document.getElementById(id);
@@ -13,10 +15,13 @@
   const unlocked = id => id === 1 || starsOf(id - 1) > 0;
 
   // ---- Durum ----
-  let level = null, lines = [], stroke = null, sim = null, state = 'edit', trail = [], acc = 0, last = 0, flash = 0;
+  let level = null, lines = [], sim = null, state = 'edit', trail = [], acc = 0, last = 0, flash = 0;
+  let sel = -1;          // seçili çizgi
+  let drag = null;       // {mode:'draw'|'rot'|'move', ...}
   let scale = 1, ox = 0, oy = 0, dpr = 1;
 
-  const inkUsed = () => Ph.inkOf(lines) + (stroke ? Ph.inkOf([stroke]) : 0);
+  const segLen = s => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]);
+  const inkUsed = () => Ph.inkOf(lines) + (drag && drag.mode === 'draw' ? segLen(drag.seg) : 0);
   const inkLeft = () => Math.max(0, level.ink - inkUsed());
   const starsFor = used => used <= level.ink * 0.35 ? 3 : used <= level.ink * 0.65 ? 2 : 1;
 
@@ -49,11 +54,11 @@
 
   // ---- Seviye ----
   function load(id) {
-    level = LEVELS.find(l => l.id === id); lines = []; stroke = null; toEdit();
+    level = LEVELS.find(l => l.id === id); lines = []; drag = null; sel = -1; toEdit();
     $('menu').classList.add('hidden'); $('win').classList.add('hidden'); $('play').classList.remove('hidden');
     $('lvNum').textContent = level.id; $('lvName').textContent = level.name;
     $('hint').textContent = level.hint || '';
-    resize(); updateInk();
+    resize(); updateUI();
   }
   function toEdit() {
     state = 'edit'; sim = null; trail = [];
@@ -61,11 +66,15 @@
   }
   function drop() {
     if (state !== 'edit' || !level) return;
+    drag = null; sel = -1; updateUI();
     sim = Ph.create(level, lines); state = 'run'; trail = []; acc = 0;
     $('bGo').textContent = 'Reset'; $('bGo').classList.add('reset');
     $('hint').textContent = '';
   }
-  function updateInk() { $('inkBar').style.width = (100 * inkLeft() / level.ink) + '%'; }
+  function updateUI() {
+    $('inkBar').style.width = (100 * inkLeft() / level.ink) + '%';
+    $('bUndo').textContent = sel >= 0 ? 'Delete' : 'Undo';
+  }
 
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -86,60 +95,107 @@
     setTimeout(() => { if (state === 'lose') toEdit(); }, 900);
   }
 
-  // ---- Çizim ----
-  const nearSpawn = (x, y) => Math.hypot(x - level.ball[0], y - level.ball[1]) < P.R + 8;
+  // ---- Çizgi geometrisi ----
+  const inside = p => p[0] >= 0 && p[0] <= P.W && p[1] >= 0 && p[1] <= P.H;
   const clampW = p => [Math.max(0, Math.min(P.W, p[0])), Math.max(0, Math.min(P.H, p[1]))];
+  const distToSeg = (p, s) => { const c = Ph.closest(p[0], p[1], { ax: s[0][0], ay: s[0][1], bx: s[1][0], by: s[1][1] }); return Math.hypot(p[0] - c[0], p[1] - c[1]); };
+  // Geçerli: alanın içinde ve topun başlangıç noktasına değmiyor
+  const validSeg = s => inside(s[0]) && inside(s[1]) && distToSeg(level.ball, s) >= P.R + 8;
+  const angleOf = s => { let a = Math.atan2(-(s[1][1] - s[0][1]), s[1][0] - s[0][0]) * 180 / Math.PI; return Math.round((a + 360) % 180); };
+  const center = s => [(s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2];
+  const snap = (ang, e) => { const st = (e && e.shiftKey ? 15 : 1) * Math.PI / 180; return Math.round(ang / st) * st; };
+  // i ucunu verilen açıya getirerek merkez etrafında döndür
+  function rotated(s, i, ang) {
+    const c = center(s), h = segLen(s) / 2, dx = Math.cos(ang) * h, dy = Math.sin(ang) * h;
+    const pi = [c[0] + dx, c[1] + dy], po = [c[0] - dx, c[1] - dy];
+    return i === 1 ? [po, pi] : [pi, po];
+  }
+  const handleR = () => 24 / scale;   // ekranda ~24px dokunma yarıçapı
 
+  // ---- Girdi ----
   cv.addEventListener('pointerdown', e => {
     if (!level) return;
-    if (state !== 'edit') { if (state === 'run') { toEdit(); } return; }
-    if (inkLeft() < 1) { toast('Out of ink'); return; }
-    const p = clampW(toWorld(e));
-    if (nearSpawn(p[0], p[1])) return;
+    if (state === 'run') { toEdit(); return; }
+    if (state !== 'edit') return;
+    const p = toWorld(e);
+    $('hint').textContent = '';
+    // 1) seçili çizginin uç tutamakları → döndür
+    if (sel >= 0) {
+      const s = lines[sel];
+      for (let i = 0; i < 2; i++) if (Math.hypot(p[0] - s[i][0], p[1] - s[i][1]) < handleR()) {
+        drag = { mode: 'rot', i }; cv.setPointerCapture(e.pointerId); return;
+      }
+    }
+    // 2) bir çizginin gövdesi → seç + taşı
+    let hit = -1, hd = Math.max(12, 16 / scale);
+    for (let k = lines.length - 1; k >= 0; k--) { const d = distToSeg(p, lines[k]); if (d < hd) { hd = d; hit = k; } }
+    if (hit >= 0) {
+      sel = hit; drag = { mode: 'move', from: p, orig: lines[hit].map(q => [...q]) };
+      cv.setPointerCapture(e.pointerId); updateUI(); return;
+    }
+    // 3) boş alan → yeni çizgi (A noktası)
+    sel = -1; updateUI();
+    if (!inside(p)) return;
+    if (inkLeft() < P.MIN_STROKE) { toast('Out of ink'); return; }
+    if (Math.hypot(p[0] - level.ball[0], p[1] - level.ball[1]) < P.R + 8) return;
+    drag = { mode: 'draw', seg: [p, [...p]] };
     cv.setPointerCapture(e.pointerId);
-    stroke = [p]; $('hint').textContent = '';
   });
-  cv.addEventListener('pointermove', e => {
-    if (!stroke) return;
-    let p = clampW(toWorld(e));
-    const q = stroke[stroke.length - 1], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
-    if (d < 5) return;
-    if (nearSpawn(p[0], p[1])) { endStroke(); return; }
-    const left = inkLeft();
-    if (d > left) { // son parçayı kalan mürekkebe göre kırp
-      const t = left / d; p = [q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t];
-      stroke.push(p); endStroke(); toast('Out of ink'); return;
-    }
-    stroke.push(p); updateInk();
-  });
-  const endStroke = () => {
-    if (!stroke) return;
-    const s = simplify(stroke, 1.5); stroke = null;
-    if (s.length >= 2 && Ph.inkOf([s]) >= P.MIN_STROKE) lines.push(s);
-    else toast('Too short — draw a longer line');
-    updateInk();
-  };
-  cv.addEventListener('pointerup', endStroke);
-  cv.addEventListener('pointercancel', endStroke);
 
-  // Ramer–Douglas–Peucker
-  function simplify(pts, eps) {
-    if (pts.length < 3) return pts;
-    let idx = 0, md = 0;
-    const a = pts[0], b = pts[pts.length - 1];
-    for (let i = 1; i < pts.length - 1; i++) {
-      const c = Ph.closest(pts[i][0], pts[i][1], { ax: a[0], ay: a[1], bx: b[0], by: b[1] });
-      const d = Math.hypot(pts[i][0] - c[0], pts[i][1] - c[1]);
-      if (d > md) { md = d; idx = i; }
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const p = toWorld(e);
+    if (drag.mode === 'draw') {
+      const a = drag.seg[0]; let b = clampW(p);
+      const max = level.ink - Ph.inkOf(lines), d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (d > max) { const t = max / d; b = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+      if (e.shiftKey && d > 1) { const ang = snap(Math.atan2(b[1] - a[1], b[0] - a[0]), e), l = Math.hypot(b[0] - a[0], b[1] - a[1]); b = [a[0] + Math.cos(ang) * l, a[1] + Math.sin(ang) * l]; }
+      drag.seg[1] = b; updateUI();
+    } else if (drag.mode === 'rot') {
+      const s = lines[sel], c = center(s);
+      if (Math.hypot(p[0] - c[0], p[1] - c[1]) < 4) return;
+      const n = rotated(s, drag.i, snap(Math.atan2(p[1] - c[1], p[0] - c[0]), e));
+      if (validSeg(n)) lines[sel] = n;
+    } else if (drag.mode === 'move') {
+      const dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
+      const n = drag.orig.map(q => [q[0] + dx, q[1] + dy]);
+      if (validSeg(n)) lines[sel] = n;
+      else { // kenara yaslanabilsin: eksenleri ayrı dene
+        const nx = drag.orig.map(q => [q[0] + dx, q[1]]), ny = drag.orig.map(q => [q[0], q[1] + dy]);
+        if (validSeg(nx)) lines[sel] = nx; else if (validSeg(ny)) lines[sel] = ny;
+      }
     }
-    if (md <= eps) return [a, b];
-    return simplify(pts.slice(0, idx + 1), eps).slice(0, -1).concat(simplify(pts.slice(idx), eps));
+  });
+
+  function endDrag() {
+    if (!drag) return;
+    if (drag.mode === 'draw') {
+      const s = drag.seg;
+      if (segLen(s) < P.MIN_STROKE) { if (segLen(s) > 4) toast('Too short — drag further'); }
+      else if (!validSeg(s)) toast("Can't draw through the ball");
+      else { lines.push(s); sel = lines.length - 1; }
+    }
+    drag = null; updateUI();
   }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('wheel', e => {
+    if (state !== 'edit' || sel < 0) return;
+    e.preventDefault();
+    const s = lines[sel], a = Math.atan2(s[1][1] - s[0][1], s[1][0] - s[0][0]) + Math.sign(e.deltaY) * (e.shiftKey ? 15 : 3) * Math.PI / 180;
+    const n = rotated(s, 1, a);
+    if (validSeg(n)) lines[sel] = n;
+  }, { passive: false });
 
   // ---- Düğmeler ----
   $('bGo').onclick = () => state === 'edit' ? drop() : toEdit();
-  $('bUndo').onclick = () => { if (state !== 'run') { toEdit(); lines.pop(); updateInk(); } };
-  $('bClear').onclick = () => { if (state !== 'run') { toEdit(); lines = []; updateInk(); } };
+  $('bUndo').onclick = () => {
+    if (state === 'run') return;
+    toEdit();
+    if (sel >= 0) { lines.splice(sel, 1); sel = -1; } else lines.pop();
+    updateUI();
+  };
+  $('bClear').onclick = () => { if (state !== 'run') { toEdit(); lines = []; sel = -1; updateUI(); } };
   $('bBack').onclick = showMenu;
   $('bRetry').onclick = () => { $('win').classList.add('hidden'); toEdit(); };
   $('bNext').onclick = () => load(level.id + 1);
@@ -147,6 +203,8 @@
     if ($('play').classList.contains('hidden')) return;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $('bGo').onclick(); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('bUndo').onclick();
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel >= 0) $('bUndo').onclick();
+    if (e.key === 'Escape') { sel = -1; updateUI(); }
   });
 
   // ---- Döngü ----
@@ -167,7 +225,15 @@
     requestAnimationFrame(frame);
   }
 
-  // ---- Çizim (render) ----
+  // ---- Render ----
+  function seg(s) { ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke(); }
+  function label(txt, x, y) {
+    ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(txt).width + 12;
+    ctx.fillStyle = 'rgba(14,17,32,.85)'; ctx.fillRect(x - w / 2, y - 10, w, 20);
+    ctx.fillStyle = '#e8ebf7'; ctx.fillText(txt, x, y);
+  }
+
   function draw(t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0e1120'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -192,23 +258,40 @@
     // engeller
     ctx.lineCap = 'round';
     for (const o of level.obstacles) {
-      const w = o.w || 12;
-      if (o.type === 'hazard') {
-        ctx.strokeStyle = '#ff4d6d'; ctx.shadowColor = '#ff4d6d'; ctx.shadowBlur = 10 + Math.sin(t * 5) * 4;
-      } else { ctx.strokeStyle = '#59618a'; ctx.shadowBlur = 0; }
-      ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(o.a[0], o.a[1]); ctx.lineTo(o.b[0], o.b[1]); ctx.stroke();
-      ctx.shadowBlur = 0;
-      if (o.type === 'wall') { ctx.strokeStyle = '#7d86b3'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.a[0], o.a[1]); ctx.lineTo(o.b[0], o.b[1]); ctx.stroke(); }
+      if (o.type === 'hazard') { ctx.strokeStyle = '#ff4d6d'; ctx.shadowColor = '#ff4d6d'; ctx.shadowBlur = 10 + Math.sin(t * 5) * 4; }
+      else { ctx.strokeStyle = '#59618a'; ctx.shadowBlur = 0; }
+      ctx.lineWidth = o.w || 12; seg([o.a, o.b]); ctx.shadowBlur = 0;
+      if (o.type === 'wall') { ctx.strokeStyle = '#7d86b3'; ctx.lineWidth = 2; seg([o.a, o.b]); }
     }
 
     // oyuncu çizgileri
-    ctx.lineJoin = 'round'; ctx.strokeStyle = '#5ee6ff'; ctx.shadowColor = '#5ee6ff'; ctx.shadowBlur = 8; ctx.lineWidth = P.LINE_W;
-    for (const pts of stroke ? lines.concat([stroke]) : lines) {
-      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.stroke();
-    }
+    ctx.shadowColor = '#5ee6ff'; ctx.lineWidth = P.LINE_W;
+    lines.forEach((s, k) => {
+      ctx.strokeStyle = k === sel ? '#b8f4ff' : '#5ee6ff'; ctx.shadowBlur = k === sel ? 14 : 8; seg(s);
+    });
     ctx.shadowBlur = 0;
+
+    // çizilmekte olan çizgi
+    if (drag && drag.mode === 'draw') {
+      const s = drag.seg, L = segLen(s), ok = L >= P.MIN_STROKE && validSeg(s);
+      ctx.strokeStyle = ok ? '#5ee6ff' : '#ff8fa3'; ctx.lineWidth = P.LINE_W; ctx.setLineDash(ok ? [] : [8, 6]); seg(s); ctx.setLineDash([]);
+      ctx.fillStyle = '#5ee6ff'; ctx.beginPath(); ctx.arc(s[0][0], s[0][1], 5, 0, 7); ctx.fill();
+      if (L > 10) label(`${angleOf(s)}°`, (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 - 18);
+    }
+
+    // seçili çizgi: döndürme çemberi + uç tutamakları
+    if (sel >= 0 && state === 'edit') {
+      const s = lines[sel], c = center(s), h = segLen(s) / 2;
+      ctx.strokeStyle = 'rgba(184,244,255,.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.arc(c[0], c[1], h, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#b8f4ff'; ctx.beginPath(); ctx.arc(c[0], c[1], 3, 0, 7); ctx.fill();
+      for (const q of s) {
+        ctx.fillStyle = '#0e1120'; ctx.strokeStyle = '#b8f4ff'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#b8f4ff'; ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.fill();
+      }
+      if (drag && drag.mode === 'rot') label(`${angleOf(s)}°`, c[0], c[1] - 20);
+    }
 
     // top
     const bx = sim ? sim.x : level.ball[0], by = sim ? sim.y : level.ball[1];
@@ -217,8 +300,8 @@
       ctx.fillStyle = `rgba(232,235,247,${a * 0.25})`;
       ctx.beginPath(); ctx.arc(trail[i][0], trail[i][1], P.R * (0.4 + a * 0.6), 0, 7); ctx.fill();
     }
-    if (state === 'edit') { // başlangıç işareti
-      ctx.strokeStyle = 'rgba(232,235,247,.25)'; ctx.setLineDash([3, 5]);
+    if (state === 'edit') {
+      ctx.strokeStyle = 'rgba(232,235,247,.25)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
       ctx.beginPath(); ctx.moveTo(bx, by + P.R + 4); ctx.lineTo(bx, by + 60); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.fillStyle = flash > 0 ? `rgb(255,${Math.round(235 - flash * 160)},${Math.round(247 - flash * 140)})` : '#f4f6ff';
@@ -228,7 +311,8 @@
 
   // Test kancası (başsız tarayıcı testi için)
   window.Game = {
-    load, drop, setLines: l => { lines = l.map(s => s.map(p => [...p])); updateInk(); },
+    load, drop, setLines: l => { lines = l.map(s => s.map(p => [...p])); sel = -1; updateUI(); },
+    get lines() { return lines; }, get sel() { return sel; },
     get state() { return state; }, get level() { return level; },
   };
 
