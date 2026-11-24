@@ -1,7 +1,7 @@
-# Inkfall — devam notu
+# Carom — devam notu
 
 **Oyun:** Tepeden top düşer; oyuncu serbest çizgiler çizer, top yerçekimiyle düşüp çizgilerin açısına göre seker, hedef halkaya ulaşmalı.
-Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. "Inkfall" çalışma adı.
+Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. Ad: **Carom** (kullanıcı onayladı 24 Kas); mağaza alt başlığı geçici "Carom: Line Physics Puzzle" — kesinleşmedi. Klasör adı hâlâ inkfall/.
 
 ## Çalıştırma
 - Oyun: `index.html` dosyasını tarayıcıda aç.
@@ -17,7 +17,9 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. "
 - Çizgiler **düz doğru parçası** (serbest çizim yok — kullanıcı kararı 24 Kas). Bas = A noktası, sürükle, bırak = B.
   Yeni çizgi seçili kalır: uç tutamağını sürükle → merkez etrafında 360° döner (uzunluk/mürekkep sabit); ortasından sürükle → taşınır;
   fare tekerleği döndürür; Shift = 15° adım. Seçiliyken Undo düğmesi "Delete" olur.
-- Tüm çizgiler top düşmeden önce çizilir, sonra **Drop**. Fizik hissi kullanıcı tarafından onaylandı. Kaybedince top 0.9 s sonra başa döner, çizgiler kalır.
+- Tüm çizgiler top düşmeden önce çizilir, sonra **Drop**. Fizik hissi kullanıcı tarafından onaylandı.
+- **Yol önizlemesi:** düzenlerken topun yolu noktalarla görünür (çizim sırasında canlı). `level.preview` = gösterilecek sekme sayısı;
+  varsayılan: seviye 1–6 tüm yol, 7+ ilk sekme + ~0.25 s kuyruk (tüm yol görünürse bulmaca deneme-yanılmayla çözülür). Kırmızıya giden yol X ile biter. Kaybedince top 0.9 s sonra başa döner, çizgiler kalır.
 - Mürekkep sınırı seviyeye göre; yıldız: ≤%35 mürekkep 3★, ≤%65 2★, üstü 1★.
 - Çizgi en az 40 birim (kısa "nokta" çizgilerle saptırma istismarını engeller). Topun başlangıç noktasının dibine çizilemez.
 
@@ -26,6 +28,6 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. "
   Sonraki seviyelerde doğrudan yolları kapatan engel düzenleri gerekli; çözücünün "en az çizgi sayısı / en az mürekkep" çıktısı zorluk ölçütü olarak kullanılabilir.
 
 ## Sıradaki fikirler
-- Oyun adı: kullanıcı öneri istedi, henüz seçilmedi. Arayüz İngilizce kalacak.
+- Mağaza alt başlığını kesinleştir (ASO: "physics puzzle", "draw line", "bounce ball" aramaları).
 - Ses, hedefe girişte efekt, seviye sayısını artırma, hareketli engeller, farklı yüzeyler (yapışkan/zıplatan).
 - Mobil: Capacitor ile sarma (kod zaten dokunmatik + dikey ekran uyumlu).

@@ -87,7 +87,14 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
     const s = sols[id];
     await ev(`Game.load(${id})`);
     if (!s) { console.log(`#${id} çözüm yok`); continue; }
+    await sleep(60);
+    const p0 = await ev(`Game.preview`);
+    if (id === '1') check(`önizleme: çizgisiz serbest düşüş ekrandan çıkıyor (${p0.dots} nokta, son y=${Math.round(p0.last[1])})`, p0.dots > 10 && p0.last[1] > 690);
     await ev(`Game.setLines(${JSON.stringify(s.lines)})`);
+    await sleep(60);
+    const pv = await ev(`Game.preview`);
+    if (+id <= 6) check(`#${id} önizleme tüm yolu gösterip hedefe varıyor`, pv.end === 'win');
+    else check(`#${id} önizleme ilk sekmeden sonra kesiliyor (${pv.dots} nokta, son=${pv.end})`, pv.end !== 'win');
     await shot(`L${String(id).padStart(2, '0')}`);
     await ev(`Game.drop()`);
     let st = 'run';

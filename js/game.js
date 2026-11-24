@@ -1,4 +1,4 @@
-// Inkfall — oyun döngüsü, çizgi düzenleme, arayüz.
+// Carom — oyun döngüsü, çizgi düzenleme, arayüz.
 // Çizgiler düz doğru parçasıdır: bas (A) → sürükle → bırak (B). Seçili çizginin ucunu sürükle: merkezi etrafında döner
 // (uzunluk/mürekkep sabit). Ortasından sürükle: taşınır. Fare tekerleği: döndürür.
 (function () {
@@ -225,6 +225,28 @@
     requestAnimationFrame(frame);
   }
 
+  // ---- Yol önizlemesi ----
+  // Topun izleyeceği yol noktalarla gösterilir. level.preview = gösterilecek sekme sayısı
+  // (verilmezse: öğretici seviyelerde tüm yol, sonrakilerde ilk sekme + kısa çıkış).
+  let prevKey = '', prevDots = [], prevEnd = null;
+  const previewBounces = () => level.preview ?? (level.id <= 6 ? Infinity : 1);
+  function computePreview() {
+    const cur = drag && drag.mode === 'draw' && segLen(drag.seg) >= P.MIN_STROKE && validSeg(drag.seg) ? lines.concat([drag.seg]) : lines;
+    const key = level.id + JSON.stringify(cur);
+    if (key === prevKey) return;
+    prevKey = key; prevDots = []; prevEnd = null;
+    const s = Ph.create(level, cur), limit = previewBounces();
+    let n = 0, tail = -1;
+    while (Ph.step(s) === 'run' && n < 2400) {
+      n++;
+      if (n % 4 === 0) prevDots.push([s.x, s.y]);
+      if (tail < 0 && s.hits >= limit) tail = 30;   // sekme sınırına ulaşıldı → ~0.25 s'lik kısa kuyruk
+      if (tail >= 0 && --tail === 0) break;
+    }
+    if (s.state === 'win') prevEnd = 'win';
+    else if (s.state === 'lose' && s.why === 'hazard') prevEnd = 'hazard';
+  }
+
   // ---- Render ----
   function seg(s) { ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke(); }
   function label(txt, x, y) {
@@ -293,16 +315,28 @@
       if (drag && drag.mode === 'rot') label(`${angleOf(s)}°`, c[0], c[1] - 20);
     }
 
+    // yol önizlemesi (yalnızca düzenleme sırasında)
+    if (state === 'edit') {
+      computePreview();
+      const N = prevDots.length, cut = prevEnd ? 0 : Math.min(8, N); // kesilen yol sonda solar
+      for (let i = 0; i < N; i++) {
+        const fade = i >= N - cut ? (N - i) / (cut + 1) : 1;
+        ctx.fillStyle = `rgba(232,235,247,${0.55 * fade})`;
+        ctx.beginPath(); ctx.arc(prevDots[i][0], prevDots[i][1], 2.2, 0, 7); ctx.fill();
+      }
+      const e = prevDots[N - 1];
+      if (e && prevEnd === 'hazard') {
+        ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(e[0] - 6, e[1] - 6); ctx.lineTo(e[0] + 6, e[1] + 6); ctx.moveTo(e[0] + 6, e[1] - 6); ctx.lineTo(e[0] - 6, e[1] + 6); ctx.stroke();
+      }
+    }
+
     // top
     const bx = sim ? sim.x : level.ball[0], by = sim ? sim.y : level.ball[1];
     for (let i = 0; i < trail.length; i++) {
       const a = i / trail.length;
       ctx.fillStyle = `rgba(232,235,247,${a * 0.25})`;
       ctx.beginPath(); ctx.arc(trail[i][0], trail[i][1], P.R * (0.4 + a * 0.6), 0, 7); ctx.fill();
-    }
-    if (state === 'edit') {
-      ctx.strokeStyle = 'rgba(232,235,247,.25)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
-      ctx.beginPath(); ctx.moveTo(bx, by + P.R + 4); ctx.lineTo(bx, by + 60); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.fillStyle = flash > 0 ? `rgb(255,${Math.round(235 - flash * 160)},${Math.round(247 - flash * 140)})` : '#f4f6ff';
     ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 12;
@@ -313,6 +347,7 @@
   window.Game = {
     load, drop, setLines: l => { lines = l.map(s => s.map(p => [...p])); sel = -1; updateUI(); },
     get lines() { return lines; }, get sel() { return sel; },
+    get preview() { return { dots: prevDots.length, end: prevEnd, last: prevDots[prevDots.length - 1] }; },
     get state() { return state; }, get level() { return level; },
   };
 
