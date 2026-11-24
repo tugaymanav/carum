@@ -48,6 +48,12 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   10 seviyenin çözümü search3/search2 ile bulundu (manual-solutions.json). Bölümler içinde zorluğa göre sıralı (testere dişi eğri).
   Boxes ve Bank Shots'ın bir kısmı hâlâ tek kısa çizgiyle çözülüyor (bulma %20–40) — kullanıcı kolay bulursa yasak bölgeyle zorlaştır.
 
+## Uzak depo ve grafik (24 Kas)
+- GitHub: https://github.com/tugaymanav/carum (origin). Dallar: levels-100 (güncel), master. Her oturum sonunda commit + push.
+- Kullanıcı 23. bölüme kadar oynadı, oyunu beğendi. Sıradaki adım: **grafik yenileme**, sonra **para kazanma** konuşması.
+- design/styles.html: aynı bölümü 4 stilde gösteren karşılaştırma (A Neon Night, B Paper Sketch, C Billiard Table, D Soft Pastel).
+  Artifact: https://claude.ai/artifact/7shdAtRC1i4eR7J6UdMjZu — kullanıcının seçimi bekleniyor; seçilen stil game.js render + style.css içine taşınacak.
+
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).
 - Mağaza alt başlığını kesinleştir.
