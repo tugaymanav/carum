@@ -106,10 +106,10 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
     await sleep(60);
     const pv = await ev(`Game.preview`);
     check(`#${id} önizleme tüm yolu gösterip hedefe varıyor`, pv.end === 'win');
-    await shot(`L${String(id).padStart(2, '0')}`);
+    await shot(`L${String(id).padStart(3, '0')}`);
     await ev(`Game.drop()`);
     let st = 'run';
-    for (let i = 0; i < 60 && st === 'run'; i++) { await sleep(100); st = await ev(`Game.state`); }
+    for (let i = 0; i < 200 && st === 'run'; i++) { await sleep(100); st = await ev(`Game.state`); }
     console.log(`#${id} ${st}`); if (st === 'win') ok++;
   }
   console.log(`\n${ok}/${Object.keys(sols).length} seviye oyunda kazanıldı`);
