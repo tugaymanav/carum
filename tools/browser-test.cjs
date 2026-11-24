@@ -76,6 +76,18 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
   // e) topun içinden geçen çizgi reddedilir
   await dragPath([[60, 70], [200, 70]]);
   check('topa değen çizgi reddedildi', JSON.parse(await L()).length === 1);
+  // f) çizgi sınırı: 14. seviyede 1 çizgi hakkı
+  await ev(`Game.load(14)`); await sleep(100);
+  await dragPath([[40, 300], [160, 340]]); await dragPath([[200, 150], [330, 200]]);
+  check(`çizgi sınırı (maxLines 1) → ${JSON.parse(await L()).length} çizgi, çip "${await ev(`document.getElementById('linesLeft').textContent`)}"`, JSON.parse(await L()).length === 1);
+  // g) yasak bölge: 13. seviyede taralı alana çizgi konamaz, taşınarak da sokulamaz
+  await ev(`Game.load(13)`); await sleep(100);
+  await dragPath([[100, 200], [250, 260]]);              // tamamen bölge içinde
+  await dragPath([[100, 520], [250, 560]]);              // bölge dışında (y>490) → geçerli
+  await dragPath([[175, 540], [175, 300]]);              // geçerli çizgiyi bölgeye taşımayı dene
+  const z = JSON.parse(await L());
+  check(`yasak bölge: içine çizilemez, içine taşınamaz (${JSON.stringify(z)})`, z.length === 1 && Math.min(z[0][0][1], z[0][1][1]) > 490);
+  await shot('04-nodraw');
   await ev(`Game.drop()`); await sleep(500); await shot('02-falling');
   for (let i = 0; i < 40 && await ev(`Game.state`) === 'run'; i++) await sleep(150);
   console.log('fare çizimiyle sonuç:', await ev(`Game.state`));

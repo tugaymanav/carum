@@ -1,34 +1,41 @@
 # Carom — devam notu
 
-**Oyun:** Tepeden top düşer; oyuncu serbest çizgiler çizer, top yerçekimiyle düşüp çizgilerin açısına göre seker, hedef halkaya ulaşmalı.
+**Oyun:** Tepeden top düşer; oyuncu düz çizgiler çizer, top yerçekimiyle düşüp çizgilerin açısına göre seker, hedef halkaya ulaşmalı.
 Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. Ad: **Carom** (kullanıcı onayladı 24 Kas); mağaza alt başlığı geçici "Carom: Line Physics Puzzle" — kesinleşmedi. Klasör: carom/ (eski adı inkfall/).
 
 ## Çalıştırma
 - Oyun: `index.html` dosyasını tarayıcıda aç.
-- Çözücü: `node tools/solve.cjs [id] [--budget N] [--json]` — her seviye için 1–3 düz çizgilik, **sağlam** (uçlar ±3 kayınca da %75+ kazanan) çözüm arar.
-- Tarayıcı testi: `node tools/solve.cjs --json > tools/solutions.json && node tools/browser-test.cjs` — başsız Chrome'da tüm seviyeleri oynar, `tools/test-out/` altına ekran görüntüsü yazar.
+- Çözücü: `node tools/solve.cjs [id] [--budget N] [--json]` — 1–3 düz çizgilik **sağlam** çözüm arar (uçlar ±3 kayınca %75+ kazanan).
+  Çıktı: en az mürekkep, en az çizgi sayısı, **bulma oranı** (tepe tırmanma başlangıçlarının yüzde kaçı çözdü — düşük = zor).
+  Rastgele arama bulamazsa `tools/manual-solutions.json`'daki yedek çözümü aynı kurallarla doğrular (her seviyenin bir yedeği var).
+- Seviyeleri değiştirdikten sonra tam akış (seviye başına paralel çalıştırmak hızlı):
+  1. `node tools/solve.cjs --json > tools/solutions.json`
+  2. `node tools/star3.cjs` — 3★ eşiklerini yeniden yazar
+  3. `node tools/browser-test.cjs` — başsız Chrome: çizim/döndürme/taşıma/çizgi sınırı/yasak bölge kontrolleri + tüm seviyeleri oynar; görüntüler `tools/test-out/`
 
 ## Yapı
-- `js/physics.js` — sabit adımlı (1/120 s, 4 alt adım) top–doğru parçası fiziği. Tarayıcı ve Node aynı kodu kullanır → çözücü sonuçları oyunla birebir aynı.
-- `js/levels.js` — 12 seviye (6 öğretici + 6 engelli). Dünya 400x700. Engel: `wall` (seker), `hazard` (kırmızı, kaybettirir).
-- `js/game.js` — çizim (RDP sadeleştirme), mürekkep, durumlar (edit/run/win/lose), yıldızlar, localStorage kayıt.
+- `js/physics.js` — sabit adımlı (1/120 s, 4 alt adım) top–doğru parçası fiziği + `validLine` (çizgi kuralları). Tarayıcı ve Node aynı kodu kullanır.
+- `js/levels.js` — 24 seviye, 4 bölüm (`CHAPTERS`): Basics 1–6, Obstacles 7–12, Constraints 13–18, Precision 19–24. Dünya 400x700.
+  Alanlar: `ink`, `star3?`, `maxLines?`, `noDraw?: [[x,y,w,h]]`, `preview?`, `obstacles: [{type:'wall'|'hazard', a, b, w?}]`.
+- `js/game.js` — çizgi düzenleme, mürekkep, durumlar (edit/run/win/lose), yıldızlar, yol önizlemesi, localStorage (`carom.v1`).
 
 ## Kurallar (şu anki)
-- Çizgiler **düz doğru parçası** (serbest çizim yok — kullanıcı kararı 24 Kas). Bas = A noktası, sürükle, bırak = B.
-  Yeni çizgi seçili kalır: uç tutamağını sürükle → merkez etrafında 360° döner (uzunluk/mürekkep sabit); ortasından sürükle → taşınır;
-  fare tekerleği döndürür; Shift = 15° adım. Seçiliyken Undo düğmesi "Delete" olur.
-- Tüm çizgiler top düşmeden önce çizilir, sonra **Drop**. Fizik hissi kullanıcı tarafından onaylandı.
-- **Yol önizlemesi:** düzenlerken topun yolu noktalarla görünür (çizim sırasında canlı). `level.preview` = gösterilecek sekme sayısı;
-  varsayılan: **tüm seviyelerde tüm yol** (kullanıcı kararı 24 Kas — kısmi önizleme fazla zorlaştırıyordu). Kırmızıya giden yol X ile biter.
-  Zorluk artık önizlemeden değil, engel düzeni / mürekkep sınırı / dar açılardan gelmeli. Kaybedince top 0.9 s sonra başa döner, çizgiler kalır.
-- Mürekkep sınırı seviyeye göre; yıldız: ≤%35 mürekkep 3★, ≤%65 2★, üstü 1★.
-- Çizgi en az 40 birim (kısa "nokta" çizgilerle saptırma istismarını engeller). Topun başlangıç noktasının dibine çizilemez.
+- Çizgiler **düz doğru parçası** (kullanıcı kararı 24 Kas). Bas = A, sürükle, bırak = B. Yeni çizgi seçili kalır: uç tutamağı → merkez etrafında
+  360° döner (uzunluk sabit); ortasından → taşınır; tekerlek döndürür; Shift = 15° adım. Seçiliyken Undo → "Delete".
+- Tüm çizgiler top düşmeden önce çizilir, sonra **Drop**. Fizik hissi kullanıcı onaylı. Kaybedince top 0.9 s sonra başa döner, çizgiler kalır.
+- **Yol önizlemesi tüm seviyelerde tam** (kullanıcı kararı 24 Kas — kısmi önizleme fazla zorlaştırıyordu). Kırmızıya giden yol X ile biter.
+- Çizgi geçersiz: 40 birimden kısa, topun başlangıcına değiyor, **taralı yasak bölgeye** değiyor, **duvar/kırmızı engelin içinden geçiyor**.
+- `maxLines`: üst çubukta "╱ kalan/toplam" çipi.
+- Yıldız: 3★ ≤ `star3` (yoksa sınırın %35'i), 2★ ≤ (star3 + sınır)/2, üstü 1★. `star3` = çözücünün en az mürekkebi × 1.5 (en fazla sınırın %85'i).
 
-## Bilinen tasarım bulguları
-- Sekme canlı (e=0.72): çoğu seviye **tek kısa çizgiyle** çözülebiliyor. Zorluk şimdilik açı hassasiyetinden geliyor.
-  Sonraki seviyelerde doğrudan yolları kapatan engel düzenleri gerekli; çözücünün "en az çizgi sayısı / en az mürekkep" çıktısı zorluk ölçütü olarak kullanılabilir.
+## Tasarım bulguları
+- Tam önizleme varken zorluk = kısıtlar (çizgi sınırı, yasak bölge, mürekkep) + engel düzeni + gereken çizgi sayısı.
+- Çözücü insanın ilk denediği "topun altına çizgi" hamlesini de deniyor (başlangıçların %30'u); yine de bazı zincir sekmeleri bulamıyor
+  (ör. 23 Double Back elle bulundu, sağlam %83).
+- Ölçülen bulma oranları (yaklaşık): Basics %12–60, Obstacles %1–45, Constraints %2–40, Precision %0.5–10.
 
 ## Sıradaki fikirler
-- Mağaza alt başlığını kesinleştir (ASO: "physics puzzle", "draw line", "bounce ball" aramaları).
-- Ses, hedefe girişte efekt, seviye sayısını artırma, hareketli engeller, farklı yüzeyler (yapışkan/zıplatan).
-- Mobil: Capacitor ile sarma (kod zaten dokunmatik + dikey ekran uyumlu).
+- Kullanıcı 13–24'ü denesin; zorluk eğrisi geri bildirimi.
+- Mağaza alt başlığını kesinleştir.
+- Ses, hedefe girişte efekt, daha çok seviye, hareketli engeller, farklı yüzeyler (yapışkan/zıplatan).
+- Mobil: Capacitor ile sarma (kod dokunmatik + dikey ekran uyumlu).

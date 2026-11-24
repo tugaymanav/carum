@@ -23,7 +23,9 @@
   const segLen = s => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]);
   const inkUsed = () => Ph.inkOf(lines) + (drag && drag.mode === 'draw' ? segLen(drag.seg) : 0);
   const inkLeft = () => Math.max(0, level.ink - inkUsed());
-  const starsFor = used => used <= level.ink * 0.35 ? 3 : used <= level.ink * 0.65 ? 2 : 1;
+  // 3★ eşiği: level.star3 (çözücüden: en az mürekkep × 1.5) yoksa sınırın %35'i. 2★: 3★ eşiği ile sınırın ortası.
+  const star3 = () => level.star3 ?? level.ink * 0.35;
+  const starsFor = used => used <= star3() ? 3 : used <= (star3() + level.ink) / 2 ? 2 : 1;
 
   // ---- Ekran ölçekleme (400x700 dünyayı sahneye sığdır) ----
   function resize() {
@@ -44,6 +46,8 @@
     $('play').classList.add('hidden'); $('win').classList.add('hidden'); $('menu').classList.remove('hidden');
     const g = $('grid'); g.innerHTML = '';
     for (const lv of LEVELS) {
+      const ch = (window.CHAPTERS || []).find(c => c.from === lv.id);
+      if (ch) { const h = document.createElement('div'); h.className = 'chapter'; h.textContent = ch.name; g.appendChild(h); }
       const b = document.createElement('button'), s = starsOf(lv.id), open = unlocked(lv.id);
       b.className = 'lv' + (open ? '' : ' locked') + (s ? ' done' : '');
       b.innerHTML = `<b>${lv.id}</b><small>${open ? '★'.repeat(s) + '<span style="opacity:.25">' + '★'.repeat(3 - s) + '</span>' : '🔒'}</small>`;
@@ -73,6 +77,9 @@
   }
   function updateUI() {
     $('inkBar').style.width = (100 * inkLeft() / level.ink) + '%';
+    const ml = level.maxLines, chip = $('linesLeft');
+    chip.classList.toggle('hidden', !ml);
+    if (ml) { const left = ml - lines.length; chip.textContent = `${left}/${ml}`; chip.classList.toggle('empty', left <= 0); }
     $('bUndo').textContent = sel >= 0 ? 'Delete' : 'Undo';
   }
 
@@ -100,7 +107,10 @@
   const clampW = p => [Math.max(0, Math.min(P.W, p[0])), Math.max(0, Math.min(P.H, p[1]))];
   const distToSeg = (p, s) => { const c = Ph.closest(p[0], p[1], { ax: s[0][0], ay: s[0][1], bx: s[1][0], by: s[1][1] }); return Math.hypot(p[0] - c[0], p[1] - c[1]); };
   // Geçerli: alanın içinde ve topun başlangıç noktasına değmiyor
-  const validSeg = s => inside(s[0]) && inside(s[1]) && distToSeg(level.ball, s) >= P.R + 8;
+  // Geçerlilik kuralları physics.js'te (çözücüyle aynı): alan içi, topa değmiyor, yasak bölgede değil, en az uzunluk
+  const validSeg = s => Ph.validLine(level, s[0], s[1]);
+  const inZone = p => (level.noDraw || []).some(r => p[0] >= r[0] && p[0] <= r[0] + r[2] && p[1] >= r[1] && p[1] <= r[1] + r[3]);
+  const maxLines = () => level.maxLines || Infinity;
   const angleOf = s => { let a = Math.atan2(-(s[1][1] - s[0][1]), s[1][0] - s[0][0]) * 180 / Math.PI; return Math.round((a + 360) % 180); };
   const center = s => [(s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2];
   const snap = (ang, e) => { const st = (e && e.shiftKey ? 15 : 1) * Math.PI / 180; return Math.round(ang / st) * st; };
@@ -136,7 +146,9 @@
     // 3) boş alan → yeni çizgi (A noktası)
     sel = -1; updateUI();
     if (!inside(p)) return;
+    if (lines.length >= maxLines()) { toast(`Only ${maxLines()} line${maxLines() > 1 ? 's' : ''} allowed`); return; }
     if (inkLeft() < P.MIN_STROKE) { toast('Out of ink'); return; }
+    if (inZone(p)) { toast("Can't draw in striped areas"); return; }
     if (Math.hypot(p[0] - level.ball[0], p[1] - level.ball[1]) < P.R + 8) return;
     drag = { mode: 'draw', seg: [p, [...p]] };
     cv.setPointerCapture(e.pointerId);
@@ -172,7 +184,7 @@
     if (drag.mode === 'draw') {
       const s = drag.seg;
       if (segLen(s) < P.MIN_STROKE) { if (segLen(s) > 4) toast('Too short — drag further'); }
-      else if (!validSeg(s)) toast("Can't draw through the ball");
+      else if (!validSeg(s)) toast(distToSeg(level.ball, s) < P.R + 8 ? "Can't draw through the ball" : (level.noDraw || []).some(r => Ph.segHitsRect(s[0], s[1], r)) ? "Can't draw in striped areas" : "Lines can't cross walls");
       else { lines.push(s); sel = lines.length - 1; }
     }
     drag = null; updateUI();
@@ -276,6 +288,20 @@
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 12;
     ctx.beginPath(); ctx.arc(g.x, g.y, g.r * pulse, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(g.x, g.y, 4, 0, 7); ctx.fill();
+
+    // çizim yasağı bölgeleri (taralı)
+    for (const r of level.noDraw || []) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(138,144,173,.07)'; ctx.fillRect(r[0], r[1], r[2], r[3]);
+      ctx.beginPath(); ctx.rect(r[0], r[1], r[2], r[3]); ctx.clip();
+      ctx.strokeStyle = 'rgba(138,144,173,.16)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let d = -r[3]; d < r[2]; d += 14) { ctx.moveTo(r[0] + d, r[1] + r[3]); ctx.lineTo(r[0] + d + r[3], r[1]); }
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(138,144,173,.3)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+      ctx.strokeRect(r[0], r[1], r[2], r[3]); ctx.setLineDash([]);
+    }
 
     // engeller
     ctx.lineCap = 'round';

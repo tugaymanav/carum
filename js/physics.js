@@ -99,7 +99,43 @@
     return { state: sim.state, why: sim.why, t: sim.t, path, hits: sim.hits };
   }
 
-  const api = { P, create, step, run, inkOf, closest };
+  // Doğru parçası dikdörtgene ([x,y,w,h]) değiyor mu? (çizim yasağı bölgeleri için; çizgi kalınlığı dahil)
+  function segHitsRect(a, b, r) {
+    const m = P.LINE_W / 2, x0 = r[0] - m, y0 = r[1] - m, x1 = r[0] + r[2] + m, y1 = r[1] + r[3] + m;
+    const inR = p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
+    if (inR(a) || inR(b)) return true;
+    // Liang–Barsky kırpma
+    let t0 = 0, t1 = 1; const dx = b[0] - a[0], dy = b[1] - a[1];
+    for (const [p, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const t = q / p;
+      if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
+  }
+
+  // Oyuncu çizgisi bu seviyede geçerli mi? (alan içi, topa değmiyor, yasak bölgede değil, en az uzunluk)
+  function validLine(level, a, b) {
+    const inside = p => p[0] >= 0 && p[0] <= P.W && p[1] >= 0 && p[1] <= P.H;
+    if (!inside(a) || !inside(b)) return false;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < P.MIN_STROKE) return false;
+    const c = closest(level.ball[0], level.ball[1], { ax: a[0], ay: a[1], bx: b[0], by: b[1] });
+    if (Math.hypot(c[0] - level.ball[0], c[1] - level.ball[1]) < P.R + 8) return false;
+    for (const r of level.noDraw || []) if (segHitsRect(a, b, r)) return false;
+    // duvar/engel içinden geçemez (kalınlıklar + 2 birim pay)
+    for (const o of level.obstacles || []) if (segDist(a, b, o.a, o.b) < (o.w || 12) / 2 + P.LINE_W / 2 + 2) return false;
+    return true;
+  }
+
+  function segDist(a, b, c, d) {
+    const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+    if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return 0;
+    const pd = (p, s0, s1) => { const q = closest(p[0], p[1], { ax: s0[0], ay: s0[1], bx: s1[0], by: s1[1] }); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+    return Math.min(pd(a, c, d), pd(b, c, d), pd(c, a, b), pd(d, a, b));
+  }
+
+  const api = { P, create, step, run, inkOf, closest, segHitsRect, validLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Physics = api;
 })(typeof window !== 'undefined' ? window : globalThis);
