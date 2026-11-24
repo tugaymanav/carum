@@ -4,7 +4,7 @@
 Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. Ad: **Carom** (kullanıcı onayladı 24 Kas); mağaza alt başlığı geçici "Carom: Line Physics Puzzle" — kesinleşmedi. Klasör: carom/ (eski adı inkfall/).
 
 ## Çalıştırma
-- Oyun: `index.html` dosyasını tarayıcıda aç.
+- Oyun: `index.html` dosyasını tarayıcıda aç. Tüm seviyeleri açmak için adrese `?all` ekle.
 - Çözücü: `node tools/solve.cjs [id] [--budget N] [--json]` — 1–3 düz çizgilik **sağlam** çözüm arar (uçlar ±3 kayınca %75+ kazanan).
   Çıktı: en az mürekkep, en az çizgi sayısı, **bulma oranı** (tepe tırmanma başlangıçlarının yüzde kaçı çözdü — düşük = zor).
   Rastgele arama bulamazsa `tools/manual-solutions.json`'daki yedek çözümü aynı kurallarla doğrular (her seviyenin bir yedeği var).

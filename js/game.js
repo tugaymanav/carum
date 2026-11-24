@@ -12,7 +12,8 @@
   try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) {}
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
   const starsOf = id => (save[id] || 0);
-  const unlocked = id => id === 1 || starsOf(id - 1) > 0;
+  const UNLOCK_ALL = /[?&]all\b/.test(location.search);   // test için: index.html?all
+  const unlocked = id => UNLOCK_ALL || id === 1 || starsOf(id - 1) > 0;
 
   // ---- Durum ----
   let level = null, lines = [], sim = null, state = 'edit', trail = [], acc = 0, last = 0, flash = 0;
