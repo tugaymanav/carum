@@ -1,7 +1,7 @@
 # Carom — devam notu
 
 **Oyun:** Tepeden top düşer; oyuncu serbest çizgiler çizer, top yerçekimiyle düşüp çizgilerin açısına göre seker, hedef halkaya ulaşmalı.
-Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. Ad: **Carom** (kullanıcı onayladı 24 Kas); mağaza alt başlığı geçici "Carom: Line Physics Puzzle" — kesinleşmedi. Klasör adı hâlâ inkfall/.
+Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. Ad: **Carom** (kullanıcı onayladı 24 Kas); mağaza alt başlığı geçici "Carom: Line Physics Puzzle" — kesinleşmedi. Klasör: carom/ (eski adı inkfall/).
 
 ## Çalıştırma
 - Oyun: `index.html` dosyasını tarayıcıda aç.

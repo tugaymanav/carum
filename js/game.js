@@ -7,7 +7,7 @@
   const cv = $('cv'), ctx = cv.getContext('2d');
 
   // ---- Kayıt ----
-  const SAVE_KEY = 'inkfall.v1';
+  const SAVE_KEY = 'carom.v1';
   let save = {};
   try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) {}
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
