@@ -93,8 +93,7 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
     await ev(`Game.setLines(${JSON.stringify(s.lines)})`);
     await sleep(60);
     const pv = await ev(`Game.preview`);
-    if (+id <= 6) check(`#${id} önizleme tüm yolu gösterip hedefe varıyor`, pv.end === 'win');
-    else check(`#${id} önizleme ilk sekmeden sonra kesiliyor (${pv.dots} nokta, son=${pv.end})`, pv.end !== 'win');
+    check(`#${id} önizleme tüm yolu gösterip hedefe varıyor`, pv.end === 'win');
     await shot(`L${String(id).padStart(2, '0')}`);
     await ev(`Game.drop()`);
     let st = 'run';

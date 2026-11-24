@@ -19,7 +19,8 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   fare tekerleği döndürür; Shift = 15° adım. Seçiliyken Undo düğmesi "Delete" olur.
 - Tüm çizgiler top düşmeden önce çizilir, sonra **Drop**. Fizik hissi kullanıcı tarafından onaylandı.
 - **Yol önizlemesi:** düzenlerken topun yolu noktalarla görünür (çizim sırasında canlı). `level.preview` = gösterilecek sekme sayısı;
-  varsayılan: seviye 1–6 tüm yol, 7+ ilk sekme + ~0.25 s kuyruk (tüm yol görünürse bulmaca deneme-yanılmayla çözülür). Kırmızıya giden yol X ile biter. Kaybedince top 0.9 s sonra başa döner, çizgiler kalır.
+  varsayılan: **tüm seviyelerde tüm yol** (kullanıcı kararı 24 Kas — kısmi önizleme fazla zorlaştırıyordu). Kırmızıya giden yol X ile biter.
+  Zorluk artık önizlemeden değil, engel düzeni / mürekkep sınırı / dar açılardan gelmeli. Kaybedince top 0.9 s sonra başa döner, çizgiler kalır.
 - Mürekkep sınırı seviyeye göre; yıldız: ≤%35 mürekkep 3★, ≤%65 2★, üstü 1★.
 - Çizgi en az 40 birim (kısa "nokta" çizgilerle saptırma istismarını engeller). Topun başlangıç noktasının dibine çizilemez.
 

@@ -227,9 +227,9 @@
 
   // ---- Yol önizlemesi ----
   // Topun izleyeceği yol noktalarla gösterilir. level.preview = gösterilecek sekme sayısı
-  // (verilmezse: öğretici seviyelerde tüm yol, sonrakilerde ilk sekme + kısa çıkış).
+  // (verilmezse tüm yol — kullanıcı kararı 24 Kas: kısmi önizleme fazla zorlaştırıyor).
   let prevKey = '', prevDots = [], prevEnd = null;
-  const previewBounces = () => level.preview ?? (level.id <= 6 ? Infinity : 1);
+  const previewBounces = () => level.preview ?? Infinity;
   function computePreview() {
     const cur = drag && drag.mode === 'draw' && segLen(drag.seg) >= P.MIN_STROKE && validSeg(drag.seg) ? lines.concat([drag.seg]) : lines;
     const key = level.id + JSON.stringify(cur);
