@@ -49,6 +49,8 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - Yeni araçlar: `node tools/mech-check.cjs [ilk-son]` (çözüm dondurunca/yardımcısız da kazanıyor mu),
   `node tools/solve.cjs id --plain` (yardımcısız + dondurulmuş çözüm arar — yardımcı seviyesinde ÇIKMAMALI),
   `node tools/design.cjs id [--r 32] [--yMax 300]` (tersten tasarım: yalnızca mekanikle ulaşılan, sağlam hedef noktası önerir).
+- 113 High Jump (27 Kas, kullanıcı geçemedi): bulma %1.9 ve sezgisiz çözümdü. Yay hafif eğik (sola fırlatır), duvar alçak (330),
+  çizgisiz atış hedefin yanından kaçar → tek çizgiyle ince ayar (bulma %19.7). Ders: yay seviyelerinde fırlatma yönünü yay versin.
 - Doğrulama: 120/120 tarayıcıda kazanıldı; 111–120'nin hepsi --plain ile çözümsüz. 101–110'un çoğu kolay (bulma %10–50);
   102/105/107 çözümü hareketli parçadan kaçarak kazanıyor. Kullanıcı oynayıp zorluk geri bildirimi verecek.
 
