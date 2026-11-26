@@ -65,6 +65,41 @@
         }
       },
     },
+    // Chapter 3 — Clockwork Garden: nane yeşilinden kayısıya gökyüzü, tepeler, çiçekler, soluk dişli silüetleri (hareketli parçalar)
+    garden: {
+      sky: ['#d9f4e4', '#fde6c8'],
+      shadow: 'rgba(40,70,60,.15)',
+      wall: '#ffffff', wallEdge: '#bfd8c8',
+      hazard: '#ff5d73', hazardGlow: 0,
+      zoneFill: 'rgba(60,120,100,.07)', zoneStripe: 'rgba(60,120,100,.15)',
+      goalFill: '#ffffff', goalRing: '#ff9f1c', goalGlow: 0,
+      line: '#4361ee', lineSel: '#2f4bd1', lineGlow: 0, lineBad: '#ff8fa3',
+      dot: 'rgba(67,97,238,.55)', handle: '#ffffff', handleEdge: '#4361ee', ring: 'rgba(67,97,238,.3)',
+      ghost: 'rgba(232,97,58,.5)', label: 'rgba(40,60,55,.88)', labelText: '#ffffff', trail: 'rgba(255,138,91,', x: '#ff5d73',
+      spring: '#2bb673', springDark: '#1d8a56', portal: ['#9b5de5', '#00a6fb'],
+      bg(c, W, H) {
+        const r = rng(21);
+        // dişliler (soluk)
+        const gear = (x, y, R, n) => {
+          c.beginPath();
+          for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, rr = i % 2 ? R : R * 0.8; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+          c.closePath(); c.moveTo(x + R * .35, y); c.arc(x, y, R * .35, 0, 7, true); c.fill('evenodd');
+        };
+        c.fillStyle = 'rgba(60,120,100,.07)';
+        gear(330, 120, 60, 10); gear(250, 70, 34, 8); gear(60, 300, 44, 9);
+        // tepeler
+        c.fillStyle = 'rgba(120,190,140,.35)';
+        c.beginPath(); c.moveTo(0, H); c.quadraticCurveTo(110, 570, 230, 640); c.quadraticCurveTo(320, 600, W, 620); c.lineTo(W, H); c.fill();
+        c.fillStyle = 'rgba(90,165,115,.4)';
+        c.beginPath(); c.moveTo(0, 660); c.quadraticCurveTo(140, 615, 250, 672); c.quadraticCurveTo(340, 650, W, 668); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+        // çiçekler
+        for (let i = 0; i < 14; i++) {
+          const x = r() * W, y = 650 + r() * 40, col = ['#ffb4c6', '#fff1a8', '#ffffff'][i % 3];
+          c.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k * 1.2566; c.beginPath(); c.arc(x + Math.cos(a) * 3, y + Math.sin(a) * 3, 2.4, 0, 7); c.fill(); }
+          c.fillStyle = '#ffb627'; c.beginPath(); c.arc(x, y, 1.6, 0, 7); c.fill();
+        }
+      },
+    },
   };
 
   // ---- Ortak çizim (chunky stil) ----
@@ -115,6 +150,50 @@
       }
       c.fill(); c.shadowBlur = 0;
       if (w <= 20) c.strokeStyle = 'rgba(255,255,255,.4)', c.lineWidth = 2, seg(c, [o.a[0] + px * -2, o.a[1] + py * -2], [o.b[0] + px * -2, o.b[1] + py * -2]);
+    },
+    // Yay: kalın yeşil ped + altında zikzak yay
+    spring(c, T, o) {
+      const dx = o.b[0] - o.a[0], dy = o.b[1] - o.a[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, px = -uy, py = ux;
+      const w = o.w || 12, col = T.spring || '#2bb673', dark = T.springDark || '#1d8a56', n = Math.max(3, Math.round(l / 16));
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      c.strokeStyle = dark; c.lineWidth = 2.5; c.beginPath();      // zikzak (pedin altında, dünya aşağısı yönünde)
+      const side = py >= 0 ? 1 : -1;
+      for (let i = 0; i <= n; i++) {
+        const k = i / n, d = (w / 2 + 3 + (i % 2 ? 7 : 0)) * side;
+        c.lineTo(o.a[0] + dx * k + px * d, o.a[1] + dy * k + py * d);
+      }
+      c.stroke();
+      c.strokeStyle = T.shadow; c.lineWidth = w; seg(c, [o.a[0], o.a[1] + 5], [o.b[0], o.b[1] + 5]);
+      c.strokeStyle = dark; c.lineWidth = w; seg(c, o.a, o.b);
+      c.strokeStyle = col; c.lineWidth = Math.max(2, w - 4); seg(c, o.a, o.b);
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; seg(c, [o.a[0] - px * 2, o.a[1] - py * 2], [o.b[0] - px * 2, o.b[1] - py * 2]);
+      // ok uçları (fırlatır)
+      c.fillStyle = 'rgba(255,255,255,.9)';
+      for (const k of [.3, .7]) {
+        const x = o.a[0] + dx * k, y = o.a[1] + dy * k;
+        c.beginPath(); c.moveTo(x - px * 3 * side - ux * 4, y - py * 3 * side - uy * 4); c.lineTo(x - px * 3 * side + ux * 4, y - py * 3 * side + uy * 4); c.lineTo(x - px * 9 * side, y - py * 9 * side); c.fill();
+      }
+    },
+    bumper(c, T, o, t) {
+      const col = T.bumper || '#ff9f1c';
+      c.fillStyle = T.shadow; c.beginPath(); c.arc(o.c[0], o.c[1] + 5, o.r, 0, 7); c.fill();
+      c.fillStyle = col; c.beginPath(); c.arc(o.c[0], o.c[1], o.r, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(o.c[0], o.c[1], o.r * .55, 0, 7); c.fill();
+      c.fillStyle = col; c.beginPath(); c.arc(o.c[0], o.c[1], o.r * .3, 0, 7); c.fill();
+    },
+    // Portal: iki dönen halka, aynı renk çifti; ağızlar arası soluk kesikli bağ
+    portal(c, T, o, t, idx) {
+      const P2 = T.portal || ['#9b5de5', '#00a6fb'], r = o.r || 20;
+      c.save(); c.globalAlpha = .25; c.strokeStyle = P2[0]; c.lineWidth = 2; c.setLineDash([3, 9]);
+      c.beginPath(); c.moveTo(o.a[0], o.a[1]); c.lineTo(o.b[0], o.b[1]); c.stroke(); c.restore();
+      [[o.a, P2[0], 1], [o.b, P2[1], -1]].forEach(([m, col, dir]) => {
+        const g = c.createRadialGradient(m[0], m[1], 2, m[0], m[1], r);
+        g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.6, col + '55'); g.addColorStop(1, col + '22');
+        c.fillStyle = g; c.beginPath(); c.arc(m[0], m[1], r, 0, 7); c.fill();
+        c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'round';
+        for (let k = 0; k < 3; k++) { const a0 = t * 2.4 * dir + k * 2.094; c.beginPath(); c.arc(m[0], m[1], r - 2, a0, a0 + 1.3); c.stroke(); }
+      });
+      if (idx > 0) { c.fillStyle = '#fff'; c.font = '700 11px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const m of [o.a, o.b]) c.fillText(String(idx + 1), m[0], m[1] + .5); }
     },
     line(c, T, s, selected, width) {
       c.lineCap = 'round';

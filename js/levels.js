@@ -642,18 +642,153 @@
         { type: 'hazard', a: [210, 240], b: [400, 240] },
         { type: 'hazard', a: [0, 460], b: [200, 460] },
         { type: 'hazard', a: [110, 696], b: [400, 696] }] },
+
+    // ==== Chapter 3: Clockwork Garden — hareketli parçalar ve yardımcılar (27 Kas) ====
+    // move: { by:[dx,dy], T, ph? } ileri-geri kayar; spin: { rps, c? } döner (physics.js). Zaman topun düşüşüyle başlar.
+    // ---- Moving Parts ----
+    { id: 101, name: 'Sliding Gate', preview: Infinity, hint: 'Some parts move once the ball drops. The path shows where it goes.',
+      ball: [70, 60], goal: { x: 300, y: 630, r: 34 }, ink: 400,
+      obstacles: [
+        { type: 'hazard', a: [0, 380], b: [150, 380], move: { by: [110, 0], T: 3 } },
+        { type: 'hazard', a: [250, 380], b: [400, 380], move: { by: [110, 0], T: 3 } }] },
+    { id: 102, name: 'Windmill',
+      ball: [90, 60], goal: { x: 300, y: 640, r: 32 }, ink: 400,
+      obstacles: [
+        { type: 'wall', a: [120, 360], b: [280, 360], spin: { rps: 0.3 } },
+        { type: 'hazard', a: [0, 696], b: [255, 696] }] },
+    { id: 103, name: 'Patrol',
+      ball: [60, 60], goal: { x: 200, y: 640, r: 32 }, ink: 400,
+      obstacles: [
+        { type: 'hazard', a: [20, 470], b: [140, 470], move: { by: [240, 0], T: 2.4 } },
+        { type: 'hazard', a: [0, 696], b: [160, 696] }, { type: 'hazard', a: [240, 696], b: [400, 696] }] },
+    { id: 104, name: 'Lid',
+      ball: [80, 60], goal: { x: 335, y: 640, r: 30 }, ink: 400,
+      obstacles: [
+        { type: 'wall', a: [280, 570], b: [280, 690] }, { type: 'wall', a: [390, 570], b: [390, 690] },
+        { type: 'wall', a: [280, 690], b: [390, 690] },
+        { type: 'wall', a: [282, 556], b: [388, 556], move: { by: [-170, 0], T: 3.2 } },
+        { type: 'hazard', a: [0, 696], b: [270, 696] }] },
+    { id: 105, name: 'Rotor',
+      ball: [200, 60], goal: { x: 200, y: 640, r: 32 }, ink: 450, star3: 204,
+      obstacles: [
+        { type: 'hazard', a: [100, 380], b: [300, 380], spin: { rps: 0.25 } },
+        { type: 'hazard', a: [0, 696], b: [160, 696] }, { type: 'hazard', a: [240, 696], b: [400, 696] }] },
+    { id: 106, name: 'Swing Ramp',
+      ball: [160, 60], goal: { x: 330, y: 640, r: 32 }, ink: 350,
+      obstacles: [
+        { type: 'wall', a: [100, 250], b: [250, 250], spin: { rps: 0.12, c: [100, 250] } },
+        { type: 'hazard', a: [0, 696], b: [290, 696] }] },
+    { id: 107, name: 'Crossfire',
+      ball: [340, 60], goal: { x: 80, y: 640, r: 32 }, ink: 450,
+      obstacles: [
+        { type: 'hazard', a: [0, 300], b: [110, 300], move: { by: [290, 0], T: 2 } },
+        { type: 'hazard', a: [290, 500], b: [400, 500], move: { by: [-290, 0], T: 2.6 } },
+        { type: 'hazard', a: [130, 696], b: [400, 696] }] },
+    { id: 108, name: 'Late Door',
+      ball: [60, 60], goal: { x: 335, y: 640, r: 32 }, ink: 450,
+      obstacles: [
+        { type: 'wall', a: [270, 430], b: [270, 700], move: { by: [0, 260], T: 4 } },
+        { type: 'wall', a: [270, 330], b: [270, 430] },
+        { type: 'hazard', a: [0, 696], b: [260, 696] }] },
+    { id: 109, name: 'Twin Mills',
+      ball: [60, 60], goal: { x: 330, y: 640, r: 32 }, ink: 450,
+      obstacles: [
+        { type: 'hazard', a: [60, 300], b: [200, 300], spin: { rps: 0.3 } },
+        { type: 'hazard', a: [220, 480], b: [360, 480], spin: { rps: -0.3 } },
+        { type: 'hazard', a: [0, 696], b: [280, 696] }] },
+    { id: 110, name: 'Rush Hour', maxLines: 2,
+      ball: [340, 60], goal: { x: 70, y: 640, r: 30 }, ink: 400, star3: 147,
+      obstacles: [
+        { type: 'hazard', a: [0, 280], b: [130, 280], move: { by: [140, 0], T: 2.2 } },
+        { type: 'wall', a: [140, 450], b: [280, 450], spin: { rps: -0.35 } },
+        { type: 'hazard', a: [120, 696], b: [400, 696] }] },
+
+    // ---- Helpers ----
+    { id: 111, name: 'Springboard', preview: Infinity, hint: 'Green pads are springs. They launch the ball back up.',
+      ball: [60, 60], goal: { x: 320, y: 150, r: 32 }, ink: 300,
+      noDraw: [[150, 0, 250, 560]],
+      obstacles: [
+        { type: 'spring', a: [220, 620], b: [390, 620] },
+        { type: 'hazard', a: [0, 696], b: [400, 696] }] },
+    { id: 112, name: 'Portal', preview: Infinity, hint: 'Into one portal, out of the other — same speed.',
+      ball: [60, 60], goal: { x: 330, y: 625, r: 30 }, ink: 300,
+      obstacles: [
+        { type: 'wall', a: [270, 540], b: [390, 540] }, { type: 'wall', a: [270, 540], b: [270, 690] },
+        { type: 'wall', a: [390, 540], b: [390, 690] }, { type: 'wall', a: [270, 690], b: [390, 690] },
+        { type: 'portal', a: [130, 420], b: [330, 575], r: 22 },
+        { type: 'hazard', a: [0, 696], b: [260, 696] }] },
+    { id: 113, name: 'High Jump',
+      ball: [330, 60], goal: { x: 70, y: 200, r: 30 }, ink: 350, star3: 298,
+      noDraw: [[0, 0, 400, 400]],
+      obstacles: [
+        { type: 'wall', a: [150, 260], b: [150, 690] },
+        { type: 'spring', a: [165, 640], b: [390, 640] },
+        { type: 'hazard', a: [0, 696], b: [140, 696] }] },
+    { id: 114, name: 'Warp Zone',
+      ball: [200, 60], goal: { x: 320, y: 640, r: 30 }, ink: 350, star3: 222,
+      noDraw: [[0, 300, 400, 400]],
+      obstacles: [
+        { type: 'portal', a: [320, 230], b: [70, 560], r: 22 },
+        { type: 'hazard', a: [0, 480], b: [400, 480] },
+        { type: 'hazard', a: [0, 696], b: [270, 696] }] },
+    { id: 115, name: 'Bank Spring',
+      ball: [100, 60], goal: { x: 340, y: 170, r: 30 }, ink: 350, star3: 150, noDraw: [[0, 0, 400, 380]],
+      obstacles: [
+        { type: 'spring', a: [30, 520], b: [170, 600] },
+        { type: 'wall', a: [250, 260], b: [250, 690] },
+        { type: 'hazard', a: [0, 696], b: [400, 696] }] },
+    { id: 116, name: 'Spring Warp',
+      ball: [60, 60], goal: { x: 330, y: 370, r: 28 }, ink: 300, star3: 159,
+      noDraw: [[0, 0, 400, 520]],
+      obstacles: [
+        { type: 'spring', a: [20, 640], b: [140, 640] },
+        { type: 'portal', a: [200, 230], b: [330, 325], r: 22 },
+        { type: 'wall', a: [270, 300], b: [390, 300] }, { type: 'wall', a: [270, 300], b: [270, 420] },
+        { type: 'wall', a: [390, 300], b: [390, 420] }, { type: 'wall', a: [270, 420], b: [390, 420] },
+        { type: 'hazard', a: [150, 696], b: [400, 696] }] },
+    { id: 117, name: 'Double Warp', maxLines: 2,
+      ball: [60, 60], goal: { x: 70, y: 640, r: 30 }, ink: 350, star3: 237,
+      obstacles: [
+        { type: 'portal', a: [250, 260], b: [330, 420], r: 22 },
+        { type: 'portal', a: [330, 560], b: [70, 520], r: 22 },
+        { type: 'hazard', a: [0, 340], b: [290, 340] },
+        { type: 'hazard', a: [120, 696], b: [400, 696] }] },
+    { id: 118, name: 'Spring Patrol',
+      ball: [60, 60], goal: { x: 320, y: 150, r: 32 }, ink: 300, star3: 128,
+      noDraw: [[150, 0, 250, 560]],
+      obstacles: [
+        { type: 'spring', a: [220, 620], b: [390, 620] },
+        { type: 'hazard', a: [200, 380], b: [280, 380], move: { by: [120, 0], T: 2.2 } },
+        { type: 'hazard', a: [0, 696], b: [400, 696] }] },
+    { id: 119, name: 'Moving Spring',
+      ball: [70, 60], goal: { x: 170, y: 248, r: 34 }, ink: 360, star3: 306,
+      noDraw: [[0, 0, 400, 560]],
+      obstacles: [
+        { type: 'spring', a: [20, 650], b: [120, 650], move: { by: [260, 0], T: 3 } },
+        { type: 'hazard', a: [0, 696], b: [400, 696] }] },
+    { id: 120, name: 'Grand Machine', maxLines: 2,
+      ball: [340, 60], goal: { x: 330, y: 635, r: 28 }, ink: 400,
+      obstacles: [
+        { type: 'hazard', a: [110, 300], b: [290, 300], spin: { rps: 0.25 } },
+        { type: 'portal', a: [70, 420], b: [330, 592], r: 22 },
+        { type: 'wall', a: [270, 560], b: [390, 560] }, { type: 'wall', a: [270, 560], b: [270, 690] },
+        { type: 'wall', a: [390, 560], b: [390, 690] }, { type: 'wall', a: [270, 690], b: [390, 690] },
+        { type: 'hazard', a: [0, 480], b: [200, 480] },
+        { type: 'hazard', a: [0, 696], b: [260, 696] }] },
   ];
   // Chapter = 50 seviye, kendi oyun alanı teması (js/themes.js). Menü ve oyun çubukları her chapter'da aynı (Soft Pastel).
   // Section = chapter içindeki 10'luk grup (menüde ara başlık).
   const CHAPTERS = [
     { name: 'Sunny Skies', from: 1, theme: 'pastel' },
     { name: 'Starlit Night', from: 51, theme: 'night' },
+    { name: 'Clockwork Garden', from: 101, theme: 'garden' },
   ];
   const SECTIONS = [
     { name: 'Basics', from: 1 }, { name: 'Obstacles', from: 11 }, { name: 'Precision', from: 21 },
     { name: 'Bank Shots', from: 31 }, { name: 'Boxes', from: 41 },
     { name: 'Tight Ink', from: 51 }, { name: 'Mazes', from: 61 }, { name: 'Chains', from: 71 },
     { name: 'Long Chains', from: 81 }, { name: 'Master', from: 91 },
+    { name: 'Moving Parts', from: 101 }, { name: 'Helpers', from: 111 },
   ];
   if (typeof module !== 'undefined' && module.exports) { module.exports = LEVELS; module.exports.CHAPTERS = CHAPTERS; module.exports.SECTIONS = SECTIONS; }
   else { root.LEVELS = LEVELS; root.CHAPTERS = CHAPTERS; root.SECTIONS = SECTIONS; }

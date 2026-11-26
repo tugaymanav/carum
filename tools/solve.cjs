@@ -7,6 +7,9 @@ const args = process.argv.slice(2);
 const only = args.find(a => /^\d+$/.test(a));
 const bi = args.indexOf('--budget'), BUDGET = bi >= 0 ? +args[bi + 1] : 40000;
 const JSON_OUT = args.includes('--json');
+// --plain: yardımcılar (yay/bumper/portal) çıkarılır, hareketli parçalar dondurulur. Yardımcı seviyesinde çözüm ÇIKMAMALI.
+const PLAIN = args.includes('--plain'), HELP = new Set(['spring', 'bumper', 'portal']);
+if (PLAIN) for (const l of LEVELS) l.obstacles = l.obstacles.filter(o => !HELP.has(o.type)).map(o => { const { move, spin, ...r } = o; return r; });
 const JIT = 3, ROBUST_N = 8;
 const fs = require('fs'), MPATH = require('path').join(__dirname, 'manual-solutions.json');
 const MANUAL = fs.existsSync(MPATH) ? JSON.parse(fs.readFileSync(MPATH, 'utf8')) : {};
@@ -51,7 +54,8 @@ function score(lv, lines) {
       const j = lines.map(l => l.map(p => [p[0] + (rnd() - 0.5) * 2 * JIT, p[1] + (rnd() - 0.5) * 2 * JIT]));
       if (Ph.run(lv, j).state === 'win') ok++;
     }
-    if (ok >= ROBUST_N * 0.75) return { s: -10000 + ink, ink, win: true, t: r.t, robust: ok / ROBUST_N };
+    // tam önizlemeli seviyede (preview: Infinity) oyuncu yolu görerek ayarlar → %50 sağlamlık yeter (bumper tanıtımı gibi)
+    if (ok >= ROBUST_N * (lv.preview === Infinity ? 0.5 : 0.75)) return { s: -10000 + ink, ink, win: true, t: r.t, robust: ok / ROBUST_N };
     return { s: 5 + 20 * (1 - ok / ROBUST_N), ink };
   }
   let md = 1e9;
@@ -88,7 +92,7 @@ for (const lv of LEVELS) {
   if (only && lv.id !== +only) continue;
   let best = solve(lv);
   // Rastgele arama bulamazsa elle bulunmuş çözümü aynı kurallarla doğrula (geçerli + kazanıyor + ±3'te %75 sağlam)
-  if (!best && MANUAL[lv.id]) {
+  if (!best && MANUAL[lv.id] && !PLAIN) {
     const m = MANUAL[lv.id];
     const ok = m.length <= (lv.maxLines || Infinity) && m.every(l => validLine(lv, l)) && Ph.inkOf(m) <= lv.ink;
     let rob = 0; const N = 200;

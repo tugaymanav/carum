@@ -13,7 +13,14 @@ lvs.forEach((lv, i) => {
   let g = `<g transform="translate(${ox},${oy})"><text x="4" y="15" fill="#ccd" font-size="13" font-family="sans-serif">${lv.id} ${lv.name} · ink ${lv.ink}${lv.maxLines ? ' · max ' + lv.maxLines : ''}</text><g transform="translate(0,22) scale(${S})">`;
   g += `<rect width="400" height="700" fill="#0e1120" stroke="#334"/>`;
   for (const r of lv.noDraw || []) g += `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="#ffffff14" stroke="#ffffff33" stroke-dasharray="6 6"/>`;
-  for (const o of lv.obstacles) g += `<line x1="${o.a[0]}" y1="${o.a[1]}" x2="${o.b[0]}" y2="${o.b[1]}" stroke="${o.type === 'hazard' ? '#ff4d6d' : '#8a90ad'}" stroke-width="${o.w || 12}" stroke-linecap="round"/>`;
+  const COL = { hazard: '#ff4d6d', wall: '#8a90ad', spring: '#4ade80' };
+  const segSvg = (q, o, extra = '') => `<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="${COL[o.type]}" stroke-width="${o.w || 12}" stroke-linecap="round" ${extra}/>`;
+  for (const o of lv.obstacles) {
+    if (o.type === 'bumper') { g += `<circle cx="${o.c[0]}" cy="${o.c[1]}" r="${o.r}" fill="#ff9f1c"/>`; continue; }
+    if (o.type === 'portal') { for (const [m, c] of [[o.a, '#c084fc'], [o.b, '#38bdf8']]) g += `<circle cx="${m[0]}" cy="${m[1]}" r="${o.r || 20}" fill="none" stroke="${c}" stroke-width="5"/>`; continue; }
+    if (Ph.isDyn(o)) for (let k = 1; k <= 6; k++) g += segSvg(Ph.poseAt(o, k * 0.25), o, 'opacity=".18"');   // 0.25 s aralıklı hayaletler
+    g += segSvg([o.a[0], o.a[1], o.b[0], o.b[1]], o);
+  }
   g += `<circle cx="${lv.goal.x}" cy="${lv.goal.y}" r="${lv.goal.r}" fill="none" stroke="#ffd166" stroke-width="4"/>`;
   g += `<circle cx="${lv.ball[0]}" cy="${lv.ball[1]}" r="10" fill="#fff"/>`;
   const s = sols[lv.id];

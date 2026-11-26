@@ -119,7 +119,7 @@
     if (ml) { const left = ml - lines.length; chip.textContent = `${left}/${ml}`; chip.classList.toggle('empty', left <= 0); }
     $('bUndo').textContent = sel >= 0 ? 'Delete' : 'Undo';
     const hb = $('bHint');
-    hb.classList.toggle('hidden', level.id <= TUTORIAL);
+    hb.classList.toggle('hidden', level.id <= TUTORIAL || level.preview === Infinity);   // tam önizlemeli seviyede ipucu gereksiz
     hb.classList.toggle('on', hinted(level.id));
     $('hintCount').textContent = hinted(level.id) ? '✓' : hints.tokens;
   }
@@ -357,7 +357,23 @@
 
     for (const r of level.noDraw || []) D.zone(ctx, T, r);
     D.goal(ctx, T, level.goal, t);
-    for (const o of level.obstacles) o.type === 'hazard' ? D.hazard(ctx, T, o, t) : D.wall(ctx, T, o);
+    // Engeller. Hareketli parçalar topun düşüşünden beri geçen zamana göre çizilir (sim.t); düzenlemede t=0 konumu
+    // (top bırakıldığı an) dolu, hareketin izi soluk hayaletler ve döngüyle gidip gelen yarı saydam bir kopya olarak gösterilir.
+    const simT = sim && state !== 'edit' ? sim.t : 0;
+    let pi = 0;
+    for (const o of level.obstacles) {
+      if (o.type === 'portal') { D.portal(ctx, T, o, t, pi++); continue; }
+      if (o.type === 'bumper') { D.bumper(ctx, T, o, t); continue; }
+      const drawSeg = q => { const s = { ...o, a: [q[0], q[1]], b: [q[2], q[3]] }; o.type === 'hazard' ? D.hazard(ctx, T, s, t) : o.type === 'spring' ? D.spring(ctx, T, s) : D.wall(ctx, T, s); };
+      if (!Ph.isDyn(o)) { drawSeg([o.a[0], o.a[1], o.b[0], o.b[1]]); continue; }
+      if (state === 'edit') {
+        const period = o.move ? o.move.T : 1 / Math.abs(o.spin.rps);
+        ctx.save(); ctx.globalAlpha = .1;
+        for (let k = 1; k < 8; k++) drawSeg(Ph.poseAt(o, period * k / 8));
+        ctx.globalAlpha = .3; drawSeg(Ph.poseAt(o, t % period)); ctx.restore();
+      }
+      drawSeg(Ph.poseAt(o, simT));
+    }
 
     // oyuncu çizgileri
     lines.forEach((s, k) => D.line(ctx, T, s, k === sel && state === 'edit', LINE_VIS));

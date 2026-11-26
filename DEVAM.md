@@ -22,7 +22,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 
 ## Yapı
 - `js/physics.js` — sabit adımlı (1/120 s, 4 alt adım) top–doğru parçası fiziği + `validLine` (çizgi kuralları). Tarayıcı ve Node aynı kodu kullanır.
-- `js/levels.js` — **100 seviye**. `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
+- `js/levels.js` — **120 seviye** (101–120 Chapter 3, aşağıda). `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
   `SECTIONS` = 10'luk ara başlıklar: Basics, Obstacles, Precision, Bank Shots, Boxes | Tight Ink, Mazes, Chains, Long Chains, Master. Dünya 400x700.
   (26 Kas'a kadar 6–14'lük 10 bölüm vardı; içerik/sıra aynı kaldı, sadece gruplar 10'luk oldu. reorder.cjs artık SECTIONS kullanıyor.)
   Alanlar: `ink`, `star3?`, `maxLines?`, `noDraw?: [[x,y,w,h]]`, `preview?`, `obstacles: [{type:'wall'|'hazard', a, b, w?}]`.
@@ -30,6 +30,27 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   Yeni chapter = THEMES'e girdi + CHAPTERS'a `{ name, from, theme }`. Arka plan önbelleğe alınır.
 - `style.css` — menü + oyun çubukları her chapter'da aynı: **Soft Pastel (D)**, font Fredoka (yerel `fonts/fredoka-latin.woff2`, 29 KB).
 - `js/game.js` — çizgi düzenleme, mürekkep, durumlar (edit/run/win/lose), yıldızlar, yol önizlemesi, localStorage (`carom.v1`).
+
+## Chapter 3: Clockwork Garden — hareketli parçalar ve yardımcılar (27 Kas)
+- Kullanıcı isteği: "seviyeler ilerledikçe hareketli engeller ya da yardımcılar dahil olsun". İş bilgisayarındaki benzer değişiklikler
+  push edilmemişti; bu oturumda sıfırdan yapıldı (o makinede commit'lenmemiş iş varsa çakışabilir — önce oradakini kontrol et).
+- 101–110 **Moving Parts**, 111–120 **Helpers**. Tema `garden` (nane→kayısı gökyüzü, soluk dişliler, çiçekli tepeler, mavi çizgi).
+- Engel alanları (physics.js): `move: { by:[dx,dy], T, ph? }` (yumuşak ileri-geri), `spin: { rps, c? }` (döner; c yoksa orta nokta).
+  Konum = topun düşüşünden beri geçen zaman → belirlenimci, önizleme/çözücü geçerli. Sekme göreli hızla (hareketli engel topu iter).
+  Çizgi hareketli engelin içinden geçebilir (yalnız sabit engeller yasak).
+- Yeni tipler: `spring` (yeşil ped; normal hız = max(gelen, 950) → ~450 birim zıplatır, enerji kaybı yok),
+  `portal` `{a, b, r?, oneWay?}` (ağza giren top öbüründen aynı hızla çıkar), `bumper` `{c, r}` (topu merkezden dışarı iter, hız = max(gelen, 850)).
+- **Bumper seviyesi yok:** uzun düşüşten sonra bumpera çarpan top çok kaotik (±3 kaymada %10–50 sağlam) — adil seviye kurulamadı.
+  Fizik + çizim kodda duruyor; ileride düşük hızlı kullanım (top bumpera yakın başlar) denenebilir.
+- Enerji kuralı (tasarım için): çizgiden seken top düştüğü yüksekliğin ~%52'sine çıkar. Yardımcıyı zorunlu kılmak için çizim alanını
+  aşağıda tut (noDraw), hedefi "çizgiyle ulaşılamaz" yüksekliğe koy.
+- Düzenlemede hareketli parça: t=0 konumu dolu + hareket yolu soluk hayaletler + döngüyle gidip gelen yarı saydam kopya.
+- Tanıtım seviyeleri (101, 111, 112) `preview: Infinity` (tam yol, ipucu düğmesi gizli). Çözücü bu seviyelerde %50 sağlamlık kabul eder.
+- Yeni araçlar: `node tools/mech-check.cjs [ilk-son]` (çözüm dondurunca/yardımcısız da kazanıyor mu),
+  `node tools/solve.cjs id --plain` (yardımcısız + dondurulmuş çözüm arar — yardımcı seviyesinde ÇIKMAMALI),
+  `node tools/design.cjs id [--r 32] [--yMax 300]` (tersten tasarım: yalnızca mekanikle ulaşılan, sağlam hedef noktası önerir).
+- Doğrulama: 120/120 tarayıcıda kazanıldı; 111–120'nin hepsi --plain ile çözümsüz. 101–110'un çoğu kolay (bulma %10–50);
+  102/105/107 çözümü hareketli parçadan kaçarak kazanıyor. Kullanıcı oynayıp zorluk geri bildirimi verecek.
 
 ## Kurallar (şu anki)
 - Çizgiler **düz doğru parçası** (kullanıcı kararı 24 Kas). Bas = A, sürükle, bırak = B. Yeni çizgi seçili kalır: uç tutamağı → merkez etrafında
@@ -67,10 +88,10 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   sıradaki seviye turuncu çerçeveli. Tarayıcı testi 100/100. Kullanıcının temaları görüp geri bildirim vermesi bekleniyor.
 - Görünen çizgi kalınlığı 6 (fizik 4), kırmızı dikenler fizik genişliğinden ~4 birim taşar — sezgisel tutarlılık için büyütme.
 - design/styles.html: eski 4 stil karşılaştırması (A Neon, B Paper, C Billiard, D Pastel). Yeni chapter temalarına fikir kaynağı.
-- Sıradaki: kullanıcı yeni önizleme sistemini denesin (zorluk dengesi); sonra para kazanma (jeton kazanma/satın alma, reklam).
+- Sıradaki: kullanıcı Chapter 3'ü (101–120) oynasın; geri bildirime göre zorluk ve 121–150 (karışık mekanikler). Sonra para kazanma.
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).
 - Mağaza alt başlığını kesinleştir.
-- Ses, hedefe girişte efekt, daha çok seviye, hareketli engeller, farklı yüzeyler (yapışkan/zıplatan).
+- Ses, hedefe girişte efekt, daha çok seviye, farklı yüzeyler (yapışkan/buz), rüzgâr bölgesi, bumper için düşük hızlı tasarım.
 - Mobil: Capacitor ile sarma (kod dokunmatik + dikey ekran uyumlu).
