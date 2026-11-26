@@ -46,15 +46,27 @@
   function showMenu() {
     $('play').classList.add('hidden'); $('win').classList.add('hidden'); $('menu').classList.remove('hidden');
     const g = $('grid'); g.innerHTML = '';
+    const CH = window.CHAPTERS || [], SE = window.SECTIONS || [];
+    const next = (LEVELS.find(l => unlocked(l.id) && !starsOf(l.id)) || {}).id;
     for (const lv of LEVELS) {
-      const ch = (window.CHAPTERS || []).find(c => c.from === lv.id);
-      if (ch) { const h = document.createElement('div'); h.className = 'chapter'; h.textContent = ch.name; g.appendChild(h); }
+      const ci = CH.findIndex(c => c.from === lv.id);
+      if (ci >= 0) {
+        const c = CH[ci], end = ci + 1 < CH.length ? CH[ci + 1].from - 1 : LEVELS.length, T = window.Themes.THEMES[c.theme];
+        let got = 0; for (let i = c.from; i <= end; i++) got += starsOf(i);
+        const h = document.createElement('div'); h.className = 'chapter' + (unlocked(c.from) ? '' : ' locked');
+        h.innerHTML = `<i style="background:linear-gradient(160deg,${T.sky[0]},${T.sky[1]})"><em style="background:${T.line}"></em><em style="background:${T.goalRing}"></em></i>
+          <div><small>Chapter ${ci + 1}</small><b>${c.name}</b></div><span>★ ${got}/${(end - c.from + 1) * 3}</span>`;
+        g.appendChild(h);
+      }
+      const se = SE.find(x => x.from === lv.id);
+      if (se) { const h = document.createElement('div'); h.className = 'section'; h.textContent = se.name; g.appendChild(h); }
       const b = document.createElement('button'), s = starsOf(lv.id), open = unlocked(lv.id);
-      b.className = 'lv' + (open ? '' : ' locked') + (s ? ' done' : '');
-      b.innerHTML = `<b>${lv.id}</b><small>${open ? '★'.repeat(s) + '<span style="opacity:.25">' + '★'.repeat(3 - s) + '</span>' : '🔒'}</small>`;
+      b.className = 'lv' + (open ? '' : ' locked') + (s ? ' done' : '') + (lv.id === next ? ' next' : '');
+      b.innerHTML = `<b>${lv.id}</b><small>${open ? '★'.repeat(s) + '<span class="off">' + '★'.repeat(3 - s) + '</span>' : '🔒'}</small>`;
       if (open) b.onclick = () => load(lv.id);
       g.appendChild(b);
     }
+    const n = g.querySelector('.lv.next'); if (n) n.scrollIntoView({ block: 'center' });
   }
 
   // ---- Seviye ----
@@ -261,99 +273,86 @@
   }
 
   // ---- Render ----
+  // Oyun alanı chapter temasıyla çizilir (js/themes.js). Arka plan (gökyüzü + süs) seviye/ölçek değişince önbelleğe alınır.
+  const TH = window.Themes, LINE_VIS = 6;   // görünen çizgi kalınlığı (fizik: P.LINE_W)
+  let theme = TH.THEMES.pastel, bgCache = null, bgKey = '';
+  const PAGE = '#fff4ec';
   function seg(s) { ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke(); }
   function label(txt, x, y) {
-    ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const w = ctx.measureText(txt).width + 12;
-    ctx.fillStyle = 'rgba(14,17,32,.85)'; ctx.fillRect(x - w / 2, y - 10, w, 20);
-    ctx.fillStyle = '#e8ebf7'; ctx.fillText(txt, x, y);
+    ctx.font = '600 13px Fredoka, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(txt).width + 14;
+    ctx.fillStyle = theme.label; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 11, w, 22, 11); ctx.fill();
+    ctx.fillStyle = theme.labelText; ctx.fillText(txt, x, y + 0.5);
+  }
+  function background() {
+    const k = level.id + ':' + scale + ':' + dpr;
+    if (k !== bgKey) {
+      bgKey = k; theme = TH.themeOf(level.id);
+      bgCache = document.createElement('canvas');
+      bgCache.width = Math.ceil(P.W * scale * dpr); bgCache.height = Math.ceil(P.H * scale * dpr);
+      const c = bgCache.getContext('2d'); c.scale(bgCache.width / P.W, bgCache.height / P.H);
+      TH.Draw.field(c, theme, P.W, P.H);
+    }
+    return bgCache;
   }
 
   function draw(t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#0e1120'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = PAGE; ctx.fillRect(0, 0, cv.width, cv.height);
     if (!level) return;
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+    const D = TH.Draw, T = theme;
 
-    // oyun alanı
-    ctx.fillStyle = '#121629'; ctx.fillRect(0, 0, P.W, P.H);
-    ctx.fillStyle = '#1e2440';
-    for (let x = 20; x < P.W; x += 40) for (let y = 20; y < P.H; y += 40) ctx.fillRect(x - 1, y - 1, 2, 2);
-    ctx.strokeStyle = '#262c47'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, P.W - 1, P.H - 1);
+    // oyun alanı (yuvarlak köşeli)
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(0, 0, P.W, P.H, 18); ctx.clip();
+    ctx.drawImage(background(), 0, 0, P.W, P.H);
+    if (T.fx) T.fx(ctx, t);
 
-    // hedef
-    const g = level.goal, pulse = 1 + Math.sin(t * 3) * 0.05;
-    const grd = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r * 1.6);
-    grd.addColorStop(0, 'rgba(255,209,102,.35)'); grd.addColorStop(1, 'rgba(255,209,102,0)');
-    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(g.x, g.y, g.r * 1.6, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 12;
-    ctx.beginPath(); ctx.arc(g.x, g.y, g.r * pulse, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(g.x, g.y, 4, 0, 7); ctx.fill();
-
-    // çizim yasağı bölgeleri (taralı)
-    for (const r of level.noDraw || []) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(138,144,173,.07)'; ctx.fillRect(r[0], r[1], r[2], r[3]);
-      ctx.beginPath(); ctx.rect(r[0], r[1], r[2], r[3]); ctx.clip();
-      ctx.strokeStyle = 'rgba(138,144,173,.16)'; ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let d = -r[3]; d < r[2]; d += 14) { ctx.moveTo(r[0] + d, r[1] + r[3]); ctx.lineTo(r[0] + d + r[3], r[1]); }
-      ctx.stroke();
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(138,144,173,.3)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
-      ctx.strokeRect(r[0], r[1], r[2], r[3]); ctx.setLineDash([]);
-    }
-
-    // engeller
-    ctx.lineCap = 'round';
-    for (const o of level.obstacles) {
-      if (o.type === 'hazard') { ctx.strokeStyle = '#ff4d6d'; ctx.shadowColor = '#ff4d6d'; ctx.shadowBlur = 10 + Math.sin(t * 5) * 4; }
-      else { ctx.strokeStyle = '#59618a'; ctx.shadowBlur = 0; }
-      ctx.lineWidth = o.w || 12; seg([o.a, o.b]); ctx.shadowBlur = 0;
-      if (o.type === 'wall') { ctx.strokeStyle = '#7d86b3'; ctx.lineWidth = 2; seg([o.a, o.b]); }
-    }
+    for (const r of level.noDraw || []) D.zone(ctx, T, r);
+    D.goal(ctx, T, level.goal, t);
+    for (const o of level.obstacles) o.type === 'hazard' ? D.hazard(ctx, T, o, t) : D.wall(ctx, T, o);
 
     // oyuncu çizgileri
-    ctx.shadowColor = '#5ee6ff'; ctx.lineWidth = P.LINE_W;
-    lines.forEach((s, k) => {
-      ctx.strokeStyle = k === sel ? '#b8f4ff' : '#5ee6ff'; ctx.shadowBlur = k === sel ? 14 : 8; seg(s);
-    });
-    ctx.shadowBlur = 0;
+    lines.forEach((s, k) => D.line(ctx, T, s, k === sel && state === 'edit', LINE_VIS));
 
     // çizilmekte olan çizgi
     if (drag && drag.mode === 'draw') {
       const s = drag.seg, L = segLen(s), ok = L >= P.MIN_STROKE && validSeg(s);
-      ctx.strokeStyle = ok ? '#5ee6ff' : '#ff8fa3'; ctx.lineWidth = P.LINE_W; ctx.setLineDash(ok ? [] : [8, 6]); seg(s); ctx.setLineDash([]);
-      ctx.fillStyle = '#5ee6ff'; ctx.beginPath(); ctx.arc(s[0][0], s[0][1], 5, 0, 7); ctx.fill();
-      if (L > 10) label(`${angleOf(s)}°`, (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 - 18);
+      if (ok) D.line(ctx, T, s, false, LINE_VIS);
+      else { ctx.strokeStyle = T.lineBad; ctx.lineWidth = LINE_VIS; ctx.lineCap = 'round'; ctx.setLineDash([8, 8]); seg(s); ctx.setLineDash([]); }
+      ctx.fillStyle = T.line; ctx.beginPath(); ctx.arc(s[0][0], s[0][1], 5, 0, 7); ctx.fill();
+      if (L > 10) label(`${angleOf(s)}°`, (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 - 20);
     }
 
     // seçili çizgi: döndürme çemberi + uç tutamakları
     if (sel >= 0 && state === 'edit') {
       const s = lines[sel], c = center(s), h = segLen(s) / 2;
-      ctx.strokeStyle = 'rgba(184,244,255,.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = T.ring; ctx.lineWidth = 2; ctx.setLineDash([4, 7]);
       ctx.beginPath(); ctx.arc(c[0], c[1], h, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = '#b8f4ff'; ctx.beginPath(); ctx.arc(c[0], c[1], 3, 0, 7); ctx.fill();
+      ctx.fillStyle = T.handleEdge; ctx.beginPath(); ctx.arc(c[0], c[1], 3, 0, 7); ctx.fill();
       for (const q of s) {
-        ctx.fillStyle = '#0e1120'; ctx.strokeStyle = '#b8f4ff'; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#b8f4ff'; ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.fill();
+        ctx.fillStyle = T.shadow; ctx.beginPath(); ctx.arc(q[0], q[1] + 3, 10, 0, 7); ctx.fill();
+        ctx.fillStyle = T.handle; ctx.strokeStyle = T.handleEdge; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(q[0], q[1], 10, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = T.handleEdge; ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.fill();
       }
-      if (drag && drag.mode === 'rot') label(`${angleOf(s)}°`, c[0], c[1] - 20);
+      if (drag && drag.mode === 'rot') label(`${angleOf(s)}°`, c[0], c[1] - 22);
     }
 
     // yol önizlemesi (yalnızca düzenleme sırasında)
     if (state === 'edit') {
       computePreview();
       const N = prevDots.length, cut = prevEnd ? 0 : Math.min(8, N); // kesilen yol sonda solar
-      for (let i = 0; i < N; i++) {
+      ctx.fillStyle = T.dot;
+      for (let i = 0; i < N; i += 2) {
         const fade = i >= N - cut ? (N - i) / (cut + 1) : 1;
-        ctx.fillStyle = `rgba(232,235,247,${0.55 * fade})`;
-        ctx.beginPath(); ctx.arc(prevDots[i][0], prevDots[i][1], 2.2, 0, 7); ctx.fill();
+        ctx.globalAlpha = fade; ctx.beginPath(); ctx.arc(prevDots[i][0], prevDots[i][1], 3, 0, 7); ctx.fill();
       }
+      ctx.globalAlpha = 1;
       const e = prevDots[N - 1];
       if (e && prevEnd === 'hazard') {
-        ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 2.5;
+        ctx.strokeStyle = T.x; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(e[0] - 6, e[1] - 6); ctx.lineTo(e[0] + 6, e[1] + 6); ctx.moveTo(e[0] + 6, e[1] - 6); ctx.lineTo(e[0] - 6, e[1] + 6); ctx.stroke();
       }
     }
@@ -362,19 +361,18 @@
     const bx = sim ? sim.x : level.ball[0], by = sim ? sim.y : level.ball[1];
     for (let i = 0; i < trail.length; i++) {
       const a = i / trail.length;
-      ctx.fillStyle = `rgba(232,235,247,${a * 0.25})`;
+      ctx.fillStyle = T.trail + (a * 0.3) + ')';
       ctx.beginPath(); ctx.arc(trail[i][0], trail[i][1], P.R * (0.4 + a * 0.6), 0, 7); ctx.fill();
     }
-    ctx.fillStyle = flash > 0 ? `rgb(255,${Math.round(235 - flash * 160)},${Math.round(247 - flash * 140)})` : '#f4f6ff';
-    ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 12;
-    ctx.beginPath(); ctx.arc(bx, by, P.R, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    D.ball(ctx, T, bx, by, P.R, flash);
+    ctx.restore();
   }
 
   // Test kancası (başsız tarayıcı testi için)
   window.Game = {
     load, drop, setLines: l => { lines = l.map(s => s.map(p => [...p])); sel = -1; updateUI(); },
     get lines() { return lines; }, get sel() { return sel; },
-    get preview() { return { dots: prevDots.length, end: prevEnd, last: prevDots[prevDots.length - 1] }; },
+    get preview() { if (level) computePreview(); return { dots: prevDots.length, end: prevEnd, last: prevDots[prevDots.length - 1] }; },
     get state() { return state; }, get level() { return level; },
   };
 

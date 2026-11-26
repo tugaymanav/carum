@@ -22,9 +22,13 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 
 ## Yapı
 - `js/physics.js` — sabit adımlı (1/120 s, 4 alt adım) top–doğru parçası fiziği + `validLine` (çizgi kuralları). Tarayıcı ve Node aynı kodu kullanır.
-- `js/levels.js` — **100 seviye, 10 bölüm** (`CHAPTERS`): Basics 1–6, Obstacles 7–12, Constraints 13–18, Precision 19–24,
-  Bank Shots 25–36, Boxes 37–48, Tight Ink 49–60, Mazes 61–72, Chains 73–86, Master 87–100. Dünya 400x700.
+- `js/levels.js` — **100 seviye**. `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
+  `SECTIONS` = 10'luk ara başlıklar: Basics, Obstacles, Precision, Bank Shots, Boxes | Tight Ink, Mazes, Chains, Long Chains, Master. Dünya 400x700.
+  (26 Kas'a kadar 6–14'lük 10 bölüm vardı; içerik/sıra aynı kaldı, sadece gruplar 10'luk oldu. reorder.cjs artık SECTIONS kullanıyor.)
   Alanlar: `ink`, `star3?`, `maxLines?`, `noDraw?: [[x,y,w,h]]`, `preview?`, `obstacles: [{type:'wall'|'hazard', a, b, w?}]`.
+- `js/themes.js` — chapter temaları: palet + arka plan çizicisi (+ isteğe bağlı her kare efekti `fx`); engel/hedef/top/çizgi ortak "chunky" stilde çizilir.
+  Yeni chapter = THEMES'e girdi + CHAPTERS'a `{ name, from, theme }`. Arka plan önbelleğe alınır.
+- `style.css` — menü + oyun çubukları her chapter'da aynı: **Soft Pastel (D)**, font Fredoka (yerel `fonts/fredoka-latin.woff2`, 29 KB).
 - `js/game.js` — çizgi düzenleme, mürekkep, durumlar (edit/run/win/lose), yıldızlar, yol önizlemesi, localStorage (`carom.v1`).
 
 ## Kurallar (şu anki)
@@ -48,11 +52,15 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   10 seviyenin çözümü search3/search2 ile bulundu (manual-solutions.json). Bölümler içinde zorluğa göre sıralı (testere dişi eğri).
   Boxes ve Bank Shots'ın bir kısmı hâlâ tek kısa çizgiyle çözülüyor (bulma %20–40) — kullanıcı kolay bulursa yasak bölgeyle zorlaştır.
 
-## Uzak depo ve grafik (24 Kas)
+## Uzak depo ve grafik
 - GitHub: https://github.com/tugaymanav/carum (origin). Dallar: levels-100 (güncel), master. Her oturum sonunda commit + push.
-- Kullanıcı 23. bölüme kadar oynadı, oyunu beğendi. Sıradaki adım: **grafik yenileme**, sonra **para kazanma** konuşması.
-- design/styles.html: aynı bölümü 4 stilde gösteren karşılaştırma (A Neon Night, B Paper Sketch, C Billiard Table, D Soft Pastel).
-  Artifact: https://claude.ai/artifact/7shdAtRC1i4eR7J6UdMjZu — kullanıcının seçimi bekleniyor; seçilen stil game.js render + style.css içine taşınacak.
+- Kullanıcı 23. bölüme kadar oynadı, oyunu beğendi.
+- 26 Kas: kullanıcı D Soft Pastel'i seçti + "her 50 seviye bir chapter, her chapter'ın oyun alanı teması ayrı, menü sabit" dedi. Uygulandı:
+  chapter 1 = pastel (menüyle aynı), chapter 2 = Starlit Night (mor gece, ay, yıldızlar, tepeler). Menüde chapter kartı (tema önizleme + yıldız),
+  sıradaki seviye turuncu çerçeveli. Tarayıcı testi 100/100. Kullanıcının temaları görüp geri bildirim vermesi bekleniyor.
+- Görünen çizgi kalınlığı 6 (fizik 4), kırmızı dikenler fizik genişliğinden ~4 birim taşar — sezgisel tutarlılık için büyütme.
+- design/styles.html: eski 4 stil karşılaştırması (A Neon, B Paper, C Billiard, D Pastel). Yeni chapter temalarına fikir kaynağı.
+- Sıradaki: para kazanma konuşması.
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).

@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..'), LP = path.join(dir, 'js/levels.js');
 const SP = path.join(__dirname, 'solutions.json'), MP = path.join(__dirname, 'manual-solutions.json');
-const L = require(LP), CH = L.CHAPTERS, sols = JSON.parse(fs.readFileSync(SP, 'utf8')), man = JSON.parse(fs.readFileSync(MP, 'utf8'));
+const L = require(LP), CH = L.SECTIONS, sols = JSON.parse(fs.readFileSync(SP, 'utf8')), man = JSON.parse(fs.readFileSync(MP, 'utf8'));
 const from = +process.argv[2] || 25, DRY = process.argv.includes('--dry');
 const hard = id => { const s = sols[id]; if (!s) return 99; return s.minLines + (s.manual ? 2.5 : -Math.log10(Math.max(s.findRate, 0.3) / 100)); };
 const map = {}; // eski id -> yeni id

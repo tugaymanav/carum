@@ -643,13 +643,18 @@
         { type: 'hazard', a: [0, 460], b: [200, 460] },
         { type: 'hazard', a: [110, 696], b: [400, 696] }] },
   ];
+  // Chapter = 50 seviye, kendi oyun alanı teması (js/themes.js). Menü ve oyun çubukları her chapter'da aynı (Soft Pastel).
+  // Section = chapter içindeki 10'luk grup (menüde ara başlık).
   const CHAPTERS = [
-    { name: 'Basics', from: 1 }, { name: 'Obstacles', from: 7 },
-    { name: 'Constraints', from: 13 }, { name: 'Precision', from: 19 },
-    { name: 'Bank Shots', from: 25 }, { name: 'Boxes', from: 37 },
-    { name: 'Tight Ink', from: 49 }, { name: 'Mazes', from: 61 },
-    { name: 'Chains', from: 73 }, { name: 'Master', from: 87 },
+    { name: 'Sunny Skies', from: 1, theme: 'pastel' },
+    { name: 'Starlit Night', from: 51, theme: 'night' },
   ];
-  if (typeof module !== 'undefined' && module.exports) { module.exports = LEVELS; module.exports.CHAPTERS = CHAPTERS; }
-  else { root.LEVELS = LEVELS; root.CHAPTERS = CHAPTERS; }
+  const SECTIONS = [
+    { name: 'Basics', from: 1 }, { name: 'Obstacles', from: 11 }, { name: 'Precision', from: 21 },
+    { name: 'Bank Shots', from: 31 }, { name: 'Boxes', from: 41 },
+    { name: 'Tight Ink', from: 51 }, { name: 'Mazes', from: 61 }, { name: 'Chains', from: 71 },
+    { name: 'Long Chains', from: 81 }, { name: 'Master', from: 91 },
+  ];
+  if (typeof module !== 'undefined' && module.exports) { module.exports = LEVELS; module.exports.CHAPTERS = CHAPTERS; module.exports.SECTIONS = SECTIONS; }
+  else { root.LEVELS = LEVELS; root.CHAPTERS = CHAPTERS; root.SECTIONS = SECTIONS; }
 })(typeof window !== 'undefined' ? window : globalThis);
