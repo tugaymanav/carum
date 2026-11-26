@@ -21,6 +21,7 @@
       <button id="bBack" class="icon" aria-label="Levels">&#9776;</button>
       <div class="title"><b id="lvNum"></b> <span id="lvName"></span></div>
       <div id="linesLeft" class="chip hidden"></div>
+      <button id="bHint" class="icon hint" aria-label="Hint">💡<i id="hintCount"></i></button>
       <div class="ink"><div id="inkBar"></div></div>
     </header>
     <div id="stage"><canvas id="cv"></canvas><div id="hint"></div><div id="toast"></div></div>
@@ -40,6 +41,21 @@
       <div class="row"><button id="bRetry" class="tool">Retry</button><button id="bNext" class="go">Next</button></div>
     </div>
   </div>
+
+  <!-- İpucu -->
+  <div id="hintBox" class="overlay hidden">
+    <div class="card">
+      <div class="bulb">💡</div>
+      <h2>Need a hint?</h2>
+      <p class="txt">See the ball's whole path for this level.</p>
+      <button id="bUseHint" class="go wide">Use a hint</button>
+      <button id="bAdHint" class="tool wide">▶ Watch an ad</button>
+      <button id="bNoHint" class="link">Not now</button>
+    </div>
+  </div>
+
+  <!-- Reklam yer tutucusu (mobilde AdMob ödüllü reklam) -->
+  <div id="ad" class="overlay ad hidden"><div class="card"><small>AD</small><p>Your hint unlocks in</p><b id="adCount">3</b></div></div>
 
   <script src="js/physics.js"></script>
   <script src="js/levels.js"></script>

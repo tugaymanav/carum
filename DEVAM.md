@@ -35,7 +35,14 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - Çizgiler **düz doğru parçası** (kullanıcı kararı 24 Kas). Bas = A, sürükle, bırak = B. Yeni çizgi seçili kalır: uç tutamağı → merkez etrafında
   360° döner (uzunluk sabit); ortasından → taşınır; tekerlek döndürür; Shift = 15° adım. Seçiliyken Undo → "Delete".
 - Tüm çizgiler top düşmeden önce çizilir, sonra **Drop**. Fizik hissi kullanıcı onaylı. Kaybedince top 0.9 s sonra başa döner, çizgiler kalır.
-- **Yol önizlemesi tüm seviyelerde tam** (kullanıcı kararı 24 Kas — kısmi önizleme fazla zorlaştırıyordu). Kırmızıya giden yol X ile biter.
+- **Yol önizlemesi (26 Kas, kullanıcı kararı):** kullanıcı 31'e kadar oynadı, tam önizleme oyunu fazla kolaylaştırıyordu. Artık önizleme
+  topun **ilk kez bir oyuncu çizgisine değdiği** ana kadar + ~0.3 s kuyruk (sekme yönü) gösterilir (physics.js `sim.lineTouch`).
+  Tam yol yalnızca: öğretici seviyeler 1–10 (`TUTORIAL`), ipucu alınmış seviye. Kırmızıya giden yol X ile biter.
+- **Son atışın izi:** Drop sonrası (kaçırınca/Reset) topun gittiği yol düzenlemede kesikli turuncu iz olarak kalır; seviye değişince silinir.
+- **İpucu (💡, üst çubuk):** o seviyede tam yolu kalıcı açar. Jetonla (başlangıç 3, `carom.hints.v1`) ya da reklam izleyerek.
+  Reklam şimdilik yer tutucu (`Ads.showRewarded`, 3 sn sayaç) — mobilde AdMob ödüllü reklamla değiştirilecek. Jeton kazanma yolu henüz yok
+  (para kazanma konuşmasında karar verilecek). İpucu yıldızları kısıtlamıyor.
+- Test kancası: `Game.debugFull = true` tüm seviyelerde tam önizleme (browser-test seviye döngüsü bunu kullanır), `Game.resetHints()`.
 - Çizgi geçersiz: 40 birimden kısa, topun başlangıcına değiyor, **taralı yasak bölgeye** değiyor, **duvar/kırmızı engelin içinden geçiyor**.
 - `maxLines`: üst çubukta "╱ kalan/toplam" çipi.
 - Yıldız: 3★ ≤ `star3` (yoksa sınırın %35'i), 2★ ≤ (star3 + sınır)/2, üstü 1★. `star3` = çözücünün en az mürekkebi × 1.5 (en fazla sınırın %85'i).
@@ -60,7 +67,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   sıradaki seviye turuncu çerçeveli. Tarayıcı testi 100/100. Kullanıcının temaları görüp geri bildirim vermesi bekleniyor.
 - Görünen çizgi kalınlığı 6 (fizik 4), kırmızı dikenler fizik genişliğinden ~4 birim taşar — sezgisel tutarlılık için büyütme.
 - design/styles.html: eski 4 stil karşılaştırması (A Neon, B Paper, C Billiard, D Pastel). Yeni chapter temalarına fikir kaynağı.
-- Sıradaki: para kazanma konuşması.
+- Sıradaki: kullanıcı yeni önizleme sistemini denesin (zorluk dengesi); sonra para kazanma (jeton kazanma/satın alma, reklam).
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).

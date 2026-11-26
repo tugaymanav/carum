@@ -40,7 +40,7 @@
     return {
       x: level.ball[0], y: level.ball[1], vx: 0, vy: 0,
       t: 0, still: 0, state: 'run', segs: buildSegments(level, lines), level,
-      hits: 0,
+      hits: 0, lineTouch: false,   // lineTouch: top bir oyuncu çizgisine değdi mi (önizleme kesimi için)
     };
   }
 
@@ -58,6 +58,7 @@
           const dx = sim.x - cx, dy = sim.y - cy, rr = R + s.hw, d2 = dx * dx + dy * dy;
           if (d2 >= rr * rr) continue;
           if (s.kind === 'hazard') { sim.state = 'lose'; sim.why = 'hazard'; return sim.state; }
+          if (s.kind === 'line') sim.lineTouch = true;
           const d = Math.sqrt(d2);
           let nx, ny;
           if (d > 1e-6) { nx = dx / d; ny = dy / d; }

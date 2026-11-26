@@ -93,6 +93,38 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
   console.log('fare çizimiyle sonuç:', await ev(`Game.state`));
   await sleep(600); await shot('03-after-drawn');
 
+  // h) kısa önizleme + son atış izi + ipucu (26 Kas)
+  {
+    const id = 21, sl = JSON.stringify(sols[id].lines);
+    await ev('Game.resetHints()'); await ev(`Game.load(${id})`); await ev(`Game.setLines(${sl})`); await sleep(80);
+    const short = await ev('Game.preview');
+    await ev('Game.debugFull = true'); const full = await ev('Game.preview'); await ev('Game.debugFull = false');
+    check(`#${id} kısa önizleme çizgiye değince kesiliyor (${short.dots} < ${full.dots} nokta, son: ${short.end})`, short.dots < full.dots && short.end !== 'win' && full.end === 'win');
+    await ev('Game.load(5)'); await ev(`Game.setLines(${JSON.stringify(sols[5].lines)})`);
+    check('öğretici seviyede (5) tam önizleme', (await ev('Game.preview')).end === 'win');
+    // ipucu kutusu: jetonla aç → tam yol, jeton 3→2
+    await ev(`Game.load(${id})`); await ev(`Game.setLines(${sl})`); await sleep(80);
+    await ev("document.getElementById('bHint').click()"); await sleep(150); await shot('05-hintbox');
+    await ev("document.getElementById('bUseHint').click()"); await sleep(150);
+    const h = await ev('Game.hints'), pv = await ev('Game.preview');
+    check(`ipucu jetonla: jeton ${h.tokens}, açık ${JSON.stringify(h.used)}, önizleme ${pv.end}`, h.tokens === 2 && h.used.includes(id) && pv.end === 'win');
+    await shot('06-hinted');
+    // reklamla: 22. seviye
+    await ev('Game.load(22)'); await ev("document.getElementById('bHint').click()"); await sleep(100);
+    await ev("document.getElementById('bAdHint').click()"); await sleep(600); await shot('07-ad'); await sleep(3000);
+    const h2 = await ev('Game.hints');
+    check(`ipucu reklamla: jeton ${h2.tokens} (değişmedi), açık ${JSON.stringify(h2.used)}`, h2.tokens === 2 && h2.used.includes(22));
+    // son atış izi: kaçıran atıştan sonra iz kalır
+    await ev('Game.load(30)'); await ev('Game.setLines([])'); await ev('Game.drop()');
+    for (let i = 0; i < 60 && await ev('Game.state') === 'run'; i++) await sleep(150);
+    await sleep(1100);
+    check(`kaçan atıştan sonra iz (${await ev('Game.ghost')} nokta), durum ${await ev('Game.state')}`, await ev('Game.ghost') > 5 && await ev('Game.state') === 'edit');
+    await shot('08-ghost');
+    await ev('Game.resetHints()');
+  }
+
+  // Seviye döngüsünde tüm yol kontrol edilir (çözümün hedefe vardığı)
+  await ev('Game.debugFull = true');
   // 2) Her seviye çözücü çizgileriyle
   let ok = 0;
   for (const id of Object.keys(sols)) {

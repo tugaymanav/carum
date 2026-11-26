@@ -15,8 +15,31 @@
   const UNLOCK_ALL = /[?&]all\b/.test(location.search);   // test için: index.html?all
   const unlocked = id => UNLOCK_ALL || id === 1 || starsOf(id - 1) > 0;
 
+  // ---- İpuçları ----
+  // İpucu = o seviyede topun tüm yolunu göster. Jetonla (başlangıçta HINT_START) ya da reklam izleyerek açılır; açılan seviye kalıcı.
+  // Öğretici seviyeler (1..TUTORIAL) zaten tam önizlemeli.
+  const HINT_KEY = 'carom.hints.v1', HINT_START = 3, TUTORIAL = 10;
+  let hints = { tokens: HINT_START, used: [] };
+  try { hints = Object.assign(hints, JSON.parse(localStorage.getItem(HINT_KEY)) || {}); } catch (e) {}
+  const persistHints = () => { try { localStorage.setItem(HINT_KEY, JSON.stringify(hints)); } catch (e) {} };
+  const hinted = id => hints.used.includes(id);
+  let debugFull = false;   // test kancası: tüm seviyelerde tam önizleme
+  const fullPreview = () => debugFull || level.id <= TUTORIAL || hinted(level.id);
+
+  // Reklam: şimdilik yer tutucu (3 sn geri sayım). Mobilde AdMob ödüllü reklamla değiştirilecek; söz true = ödül hak edildi.
+  const Ads = {
+    showRewarded() {
+      return new Promise(res => {
+        const box = $('ad'), n = $('adCount'); let k = 3;
+        n.textContent = k; box.classList.remove('hidden');
+        const tick = setInterval(() => { if (--k > 0) n.textContent = k; else { clearInterval(tick); box.classList.add('hidden'); res(true); } }, 1000);
+      });
+    },
+  };
+
   // ---- Durum ----
   let level = null, lines = [], sim = null, state = 'edit', trail = [], acc = 0, last = 0, flash = 0;
+  let ghost = [], runPath = [];   // ghost: son atışın yolu (düzenlemede soluk iz), runPath: süren atış
   let sel = -1;          // seçili çizgi
   let drag = null;       // {mode:'draw'|'rot'|'move', ...}
   let scale = 1, ox = 0, oy = 0, dpr = 1;
@@ -71,20 +94,21 @@
 
   // ---- Seviye ----
   function load(id) {
-    level = LEVELS.find(l => l.id === id); lines = []; drag = null; sel = -1; toEdit();
+    level = LEVELS.find(l => l.id === id); lines = []; drag = null; sel = -1; runPath = []; ghost = []; toEdit();
     $('menu').classList.add('hidden'); $('win').classList.add('hidden'); $('play').classList.remove('hidden');
     $('lvNum').textContent = level.id; $('lvName').textContent = level.name;
     $('hint').textContent = level.hint || '';
     resize(); updateUI();
   }
   function toEdit() {
-    state = 'edit'; sim = null; trail = [];
+    if (runPath.length > 1) ghost = runPath;   // biten/durdurulan atışın yolu soluk iz olarak kalır
+    runPath = []; state = 'edit'; sim = null; trail = [];
     $('bGo').textContent = 'Drop'; $('bGo').classList.remove('reset');
   }
   function drop() {
     if (state !== 'edit' || !level) return;
     drag = null; sel = -1; updateUI();
-    sim = Ph.create(level, lines); state = 'run'; trail = []; acc = 0;
+    sim = Ph.create(level, lines); state = 'run'; trail = []; acc = 0; runPath = [[sim.x, sim.y]];
     $('bGo').textContent = 'Reset'; $('bGo').classList.add('reset');
     $('hint').textContent = '';
   }
@@ -94,10 +118,30 @@
     chip.classList.toggle('hidden', !ml);
     if (ml) { const left = ml - lines.length; chip.textContent = `${left}/${ml}`; chip.classList.toggle('empty', left <= 0); }
     $('bUndo').textContent = sel >= 0 ? 'Delete' : 'Undo';
+    const hb = $('bHint');
+    hb.classList.toggle('hidden', level.id <= TUTORIAL);
+    hb.classList.toggle('on', hinted(level.id));
+    $('hintCount').textContent = hinted(level.id) ? '✓' : hints.tokens;
   }
 
-  function toast(msg) {
-    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  // ---- İpucu akışı ----
+  function grantHint() {
+    if (!hinted(level.id)) hints.used.push(level.id);
+    persistHints(); prevKey = ''; $('hintBox').classList.add('hidden'); updateUI(); toast('Full path revealed', true);
+  }
+  function openHint() {
+    if (state === 'run' || hinted(level.id)) { if (hinted(level.id)) toast('Hint is on for this level', true); return; }
+    const t = hints.tokens, use = $('bUseHint');
+    use.disabled = t <= 0; use.textContent = t > 0 ? `Use a hint (${t} left)` : 'No hints left';
+    $('hintBox').classList.remove('hidden');
+  }
+  $('bHint').onclick = openHint;
+  $('bUseHint').onclick = () => { if (hints.tokens > 0) { hints.tokens--; grantHint(); } };
+  $('bAdHint').onclick = () => { $('hintBox').classList.add('hidden'); Ads.showRewarded().then(ok => { if (ok) grantHint(); }); };
+  $('bNoHint').onclick = () => $('hintBox').classList.add('hidden');
+
+  function toast(msg, good) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show'); t.classList.toggle('good', !!good);
     clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1100);
   }
 
@@ -225,7 +269,7 @@
   $('bRetry').onclick = () => { $('win').classList.add('hidden'); toEdit(); };
   $('bNext').onclick = () => load(level.id + 1);
   window.addEventListener('keydown', e => {
-    if ($('play').classList.contains('hidden')) return;
+    if ($('play').classList.contains('hidden') || !$('hintBox').classList.contains('hidden') || !$('ad').classList.contains('hidden')) return;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $('bGo').onclick(); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('bUndo').onclick();
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel >= 0) $('bUndo').onclick();
@@ -241,6 +285,7 @@
         acc -= P.DT;
         const st = Ph.step(sim);
         trail.push([sim.x, sim.y]); if (trail.length > 24) trail.shift();
+        if (Math.round(sim.t / P.DT) % 3 === 0 || st !== 'run') runPath.push([sim.x, sim.y]);
         if (st === 'win') { state = 'win'; onWin(); }
         else if (st === 'lose') { state = 'lose'; onLose(sim.why); }
       }
@@ -251,21 +296,22 @@
   }
 
   // ---- Yol önizlemesi ----
-  // Topun izleyeceği yol noktalarla gösterilir. level.preview = gösterilecek sekme sayısı
-  // (verilmezse tüm yol — kullanıcı kararı 24 Kas: kısmi önizleme fazla zorlaştırıyor).
+  // Kısa önizleme (26 Kas): yol, top ilk kez bir oyuncu çizgisine değene kadar + ~0.3 s kuyruk (sekme yönü) gösterilir.
+  // Sonrası oyuncunun tahmini; son atışın izi (ghost) yardım eder. Tam yol: öğretici seviyeler, ipucu alınmış seviye, level.preview = Infinity.
+  const TAIL = 36;   // adım (1/120 s)
   let prevKey = '', prevDots = [], prevEnd = null;
-  const previewBounces = () => level.preview ?? Infinity;
   function computePreview() {
     const cur = drag && drag.mode === 'draw' && segLen(drag.seg) >= P.MIN_STROKE && validSeg(drag.seg) ? lines.concat([drag.seg]) : lines;
-    const key = level.id + JSON.stringify(cur);
+    const full = fullPreview() || level.preview === Infinity;
+    const key = level.id + ':' + full + JSON.stringify(cur);
     if (key === prevKey) return;
     prevKey = key; prevDots = []; prevEnd = null;
-    const s = Ph.create(level, cur), limit = previewBounces();
+    const s = Ph.create(level, cur);
     let n = 0, tail = -1;
     while (Ph.step(s) === 'run' && n < 2400) {
       n++;
       if (n % 4 === 0) prevDots.push([s.x, s.y]);
-      if (tail < 0 && s.hits >= limit) tail = 30;   // sekme sınırına ulaşıldı → ~0.25 s'lik kısa kuyruk
+      if (!full && tail < 0 && s.lineTouch) tail = TAIL;
       if (tail >= 0 && --tail === 0) break;
     }
     if (s.state === 'win') prevEnd = 'win';
@@ -340,6 +386,13 @@
       if (drag && drag.mode === 'rot') label(`${angleOf(s)}°`, c[0], c[1] - 22);
     }
 
+    // son atışın izi (yalnızca düzenleme sırasında): kesikli, topun renginde, sonu küçük halka
+    if (state === 'edit' && ghost.length > 1) {
+      ctx.strokeStyle = T.ghost; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([2, 7]);
+      ctx.beginPath(); ctx.moveTo(ghost[0][0], ghost[0][1]); for (const q of ghost) ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.setLineDash([]);
+      const e = ghost[ghost.length - 1]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(e[0], e[1], P.R * .8, 0, 7); ctx.stroke();
+    }
+
     // yol önizlemesi (yalnızca düzenleme sırasında)
     if (state === 'edit') {
       computePreview();
@@ -373,7 +426,9 @@
     load, drop, setLines: l => { lines = l.map(s => s.map(p => [...p])); sel = -1; updateUI(); },
     get lines() { return lines; }, get sel() { return sel; },
     get preview() { if (level) computePreview(); return { dots: prevDots.length, end: prevEnd, last: prevDots[prevDots.length - 1] }; },
-    get state() { return state; }, get level() { return level; },
+    get state() { return state; }, get level() { return level; }, get ghost() { return ghost.length; },
+    set debugFull(v) { debugFull = v; prevKey = ''; }, get hints() { return JSON.parse(JSON.stringify(hints)); },
+    resetHints() { hints = { tokens: HINT_START, used: [] }; persistHints(); if (level) updateUI(); },
   };
 
   showMenu();

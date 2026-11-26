@@ -15,7 +15,7 @@
       goalFill: '#ffffff', goalRing: '#ffb627', goalGlow: 0,
       line: '#2ec4b6', lineSel: '#20a396', lineGlow: 0, lineBad: '#ff8fa3',
       dot: 'rgba(139,111,214,.6)', handle: '#ffffff', handleEdge: '#2ec4b6', ring: 'rgba(46,196,182,.35)',
-      label: 'rgba(61,53,87,.88)', labelText: '#ffffff', trail: 'rgba(255,138,91,', x: '#ff5d73',
+      ghost: 'rgba(232,97,58,.5)', label: 'rgba(61,53,87,.88)', labelText: '#ffffff', trail: 'rgba(255,138,91,', x: '#ff5d73',
       bg(c, W, H) {
         const r = rng(11);
         c.fillStyle = 'rgba(255,255,255,.55)';
@@ -36,7 +36,7 @@
       goalFill: '#3a3170', goalRing: '#ffd166', goalGlow: 18,
       line: '#5ef0d8', lineSel: '#b5fff1', lineGlow: 12, lineBad: '#ff8fa3',
       dot: 'rgba(255,255,255,.62)', handle: '#2b2457', handleEdge: '#5ef0d8', ring: 'rgba(94,240,216,.3)',
-      label: 'rgba(255,255,255,.92)', labelText: '#2b2457', trail: 'rgba(255,170,120,', x: '#ff6b81',
+      ghost: 'rgba(255,170,120,.6)', label: 'rgba(255,255,255,.92)', labelText: '#2b2457', trail: 'rgba(255,170,120,', x: '#ff6b81',
       bg(c, W, H) {
         const r = rng(5);
         for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${.25 + r() * .5})`; c.beginPath(); c.arc(r() * W, r() * H * .8, .6 + r() * 1.3, 0, 7); c.fill(); }
