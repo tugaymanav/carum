@@ -22,7 +22,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 
 ## Yapı
 - `js/physics.js` — sabit adımlı (1/120 s, 4 alt adım) top–doğru parçası fiziği + `validLine` (çizgi kuralları). Tarayıcı ve Node aynı kodu kullanır.
-- `js/levels.js` — **120 seviye** (101–120 Chapter 3, aşağıda). `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
+- `js/levels.js` — **150 seviye** (101–150 Chapter 3, aşağıda). `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
   `SECTIONS` = 10'luk ara başlıklar: Basics, Obstacles, Precision, Bank Shots, Boxes | Tight Ink, Mazes, Chains, Long Chains, Master. Dünya 400x700.
   (26 Kas'a kadar 6–14'lük 10 bölüm vardı; içerik/sıra aynı kaldı, sadece gruplar 10'luk oldu. reorder.cjs artık SECTIONS kullanıyor.)
   Alanlar: `ink`, `star3?`, `maxLines?`, `noDraw?: [[x,y,w,h]]`, `preview?`, `obstacles: [{type:'wall'|'hazard', a, b, w?}]`.
@@ -34,7 +34,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 ## Chapter 3: Clockwork Garden — hareketli parçalar ve yardımcılar (27 Kas)
 - Kullanıcı isteği: "seviyeler ilerledikçe hareketli engeller ya da yardımcılar dahil olsun". İş bilgisayarındaki benzer değişiklikler
   push edilmemişti; bu oturumda sıfırdan yapıldı (o makinede commit'lenmemiş iş varsa çakışabilir — önce oradakini kontrol et).
-- 101–110 **Moving Parts**, 111–120 **Helpers**. Tema `garden` (nane→kayısı gökyüzü, soluk dişliler, çiçekli tepeler, mavi çizgi).
+- 101–110 **Moving Parts**, 111–120 **Helpers**, 121–130 **Spring Timing**, 131–140 **Warp Lines**, 141–150 **Grand Clockwork** (27 Kas). Tema `garden` (nane→kayısı gökyüzü, soluk dişliler, çiçekli tepeler, mavi çizgi).
 - Engel alanları (physics.js): `move: { by:[dx,dy], T, ph? }` (yumuşak ileri-geri), `spin: { rps, c? }` (döner; c yoksa orta nokta).
   Konum = topun düşüşünden beri geçen zaman → belirlenimci, önizleme/çözücü geçerli. Sekme göreli hızla (hareketli engel topu iter).
   Çizgi hareketli engelin içinden geçebilir (yalnız sabit engeller yasak).
@@ -53,6 +53,14 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   çizgisiz atış hedefin yanından kaçar → tek çizgiyle ince ayar (bulma %19.7). Ders: yay seviyelerinde fırlatma yönünü yay versin.
 - Doğrulama: 120/120 tarayıcıda kazanıldı; 111–120'nin hepsi --plain ile çözümsüz. 101–110'un çoğu kolay (bulma %10–50);
   102/105/107 çözümü hareketli parçadan kaçarak kazanıyor. Kullanıcı oynayıp zorluk geri bildirimi verecek.
+
+- 121–150 (27 Kas): 30 taslak → 21'i ilk turda çözüldü, kalan 9 yeniden tasarlandı. Bölüm içi sıralama reorder.cjs 121 ile
+  yapıldı; sonra içerik + çözüm takasıyla Grand Clockwork 150'de (final) bırakıldı, en zor Gauntlet III 147'de.
+  Bulma oranları: Spring Timing %1–29, Warp Lines %0.3–41, Grand Clockwork %0.4–19. En zorlar: 140 Launch Warp %0.3, 139, 147, 149 (%0.4).
+  122 Spring Patrol II'de yay şart değil (zamanlama + çizgi yetiyor) — tek istisna; diğer yay/portal seviyeleri --plain ile çözümsüz.
+- Tasarım dersleri: **düz yay kötü** (top dikey zıplar, çizgi fırlatışı değiştiremez) → eğik yay kullan. Top doğrudan yaya/portala
+  düşmemeli (çizgisiz kazanma). Kapalı kutuda hedef + içinde portal çıkışı = portal kesin şart ve sağlam. Yay→yay zinciri kaotik.
+  2–3 çizgili zincirler için önce `search3.cjs` (ara noktalı); hareketli engelleri yavaşlatmak sağlamlığı artırır.
 
 ## Kurallar (şu anki)
 - Çizgiler **düz doğru parçası** (kullanıcı kararı 24 Kas). Bas = A, sürükle, bırak = B. Yeni çizgi seçili kalır: uç tutamağı → merkez etrafında
@@ -90,7 +98,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   sıradaki seviye turuncu çerçeveli. Tarayıcı testi 100/100. Kullanıcının temaları görüp geri bildirim vermesi bekleniyor.
 - Görünen çizgi kalınlığı 6 (fizik 4), kırmızı dikenler fizik genişliğinden ~4 birim taşar — sezgisel tutarlılık için büyütme.
 - design/styles.html: eski 4 stil karşılaştırması (A Neon, B Paper, C Billiard, D Pastel). Yeni chapter temalarına fikir kaynağı.
-- Sıradaki: kullanıcı Chapter 3'ü (101–120) oynasın; geri bildirime göre zorluk ve 121–150 (karışık mekanikler). Sonra para kazanma.
+- Sıradaki: kullanıcı 121–150'yi oynasın (zorluk geri bildirimi, özellikle %0.3–0.4'lük 139/140/147/149). Sonra Chapter 4 ya da para kazanma.
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).
