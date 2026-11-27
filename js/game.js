@@ -39,6 +39,7 @@
 
   // ---- Durum ----
   let level = null, lines = [], sim = null, state = 'edit', trail = [], acc = 0, last = 0, flash = 0;
+  let brokeAt = {};   // cam kırılma anı (engel sırası → sim.t), kırıntı animasyonu için
   let ghost = [], runPath = [];   // ghost: son atışın yolu, runPath: süren atış
   // Deneme geçmişi (27 Kas): son HIST_MAX atışın yolu + o atıştaki çizgiler, her biri kendi renginde (renk deneme numarasına bağlı).
   // solo = tek gösterilen denemenin numarası (0 = hepsi); solo modunda çizgilerin açıları yazılır ve çizgiler geri yüklenebilir.
@@ -86,7 +87,7 @@
         let got = 0; for (let i = c.from; i <= end; i++) got += starsOf(i);
         const h = document.createElement('div'); h.className = 'chapter' + (unlocked(c.from) ? '' : ' locked');
         h.innerHTML = `<i style="background:linear-gradient(160deg,${T.sky[0]},${T.sky[1]})"><em style="background:${T.line}"></em><em style="background:${T.goalRing}"></em></i>
-          <div><small>Chapter ${ci + 1}</small><b>${c.name}</b></div><span>★ ${got}/${(end - c.from + 1) * 3}</span>`;
+          <div><small>Chapter ${ci + 1}</small><b>${c.name}</b>${c.feature ? `<em class="new">NEW · ${c.feature}</em>` : ''}</div><span>★ ${got}/${(end - c.from + 1) * 3}</span>`;
         g.appendChild(h);
       }
       const se = SE.find(x => x.from === lv.id);
@@ -119,7 +120,7 @@
       if (solo && !history.some(x => x.n === solo)) solo = 0;
       renderHist();
     }
-    runPath = []; state = 'edit'; sim = null; trail = [];
+    runPath = []; state = 'edit'; sim = null; trail = []; brokeAt = {};
     $('bGo').textContent = 'Drop'; $('bGo').classList.remove('reset');
   }
   function drop() {
@@ -429,12 +430,25 @@
     // Engeller. Hareketli parçalar topun düşüşünden beri geçen zamana göre çizilir (sim.t); düzenlemede t=0 konumu
     // (top bırakıldığı an) dolu, hareketin izi soluk hayaletler ve döngüyle gidip gelen yarı saydam bir kopya olarak gösterilir.
     const simT = sim && state !== 'edit' ? sim.t : 0;
+    const live = sim && state !== 'edit' ? sim : null;   // kırılan cam / basılan düğme yalnız atış sırasında
+    if (live) for (const k of live.broken) if (!brokeAt[k]) brokeAt[k] = live.t;
+    const gateOpen = o => { let n = 0; if (live) for (const k of live.pressed) if (level.obstacles[k].id === o.id) n++; return !!o.open !== (n % 2 === 1); };
+    for (const o of level.obstacles) if (Ph.ZONES.has(o.type)) D.area(ctx, T, o, t);   // bölgeler en altta
     let pi = 0;
-    for (const o of level.obstacles) {
-      if (o.type === 'portal') { D.portal(ctx, T, o, t, pi++); continue; }
-      if (o.type === 'bumper') { D.bumper(ctx, T, o, t); continue; }
+    level.obstacles.forEach((o, oi) => {
+      if (Ph.ZONES.has(o.type)) return;
+      if (o.type === 'portal') { D.portal(ctx, T, o, t, pi++); return; }
+      if (o.type === 'bumper') { D.bumper(ctx, T, o, t); return; }
+      if (o.type === 'peg') { D.peg(ctx, T, o); return; }
+      if (o.type === 'magnet') { D.magnet(ctx, T, o, t); return; }
+      if (o.type === 'button') { D.button(ctx, T, o, !!live && live.pressed.includes(oi)); return; }
+      if (o.type === 'gate') { D.gate(ctx, T, o, gateOpen(o)); return; }
+      if (o.type === 'glass') { if (live && live.broken.includes(oi)) D.shards(ctx, T, o, live.t - brokeAt[oi]); else D.glass(ctx, T, o); return; }
+      if (o.type === 'ice') { D.ice(ctx, T, o); return; }
+      if (o.type === 'snow') { D.snow(ctx, T, o); return; }
+      if (o.type === 'belt') { D.belt(ctx, T, o, t); return; }
       const drawSeg = q => { const s = { ...o, a: [q[0], q[1]], b: [q[2], q[3]] }; o.type === 'hazard' ? D.hazard(ctx, T, s, t) : o.type === 'spring' ? D.spring(ctx, T, s) : D.wall(ctx, T, s); };
-      if (!Ph.isDyn(o)) { drawSeg([o.a[0], o.a[1], o.b[0], o.b[1]]); continue; }
+      if (!Ph.isDyn(o)) { drawSeg([o.a[0], o.a[1], o.b[0], o.b[1]]); return; }
       if (state === 'edit') {
         const period = o.move ? o.move.T : 1 / Math.abs(o.spin.rps);
         ctx.save(); ctx.globalAlpha = .1;
@@ -442,7 +456,7 @@
         ctx.globalAlpha = .3; drawSeg(Ph.poseAt(o, t % period)); ctx.restore();
       }
       drawSeg(Ph.poseAt(o, simT));
-    }
+    });
 
     // deneme geçmişi (yalnızca düzenlemede): eskiden yeniye, yeni olan en belirgin. Çizgiler kesikli, yol noktalı, sonu halka.
     const shown = state === 'edit' ? (solo ? history.filter(h => h.n === solo) : history) : [];

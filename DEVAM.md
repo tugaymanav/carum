@@ -24,7 +24,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 
 ## Yapı
 - `js/physics.js` — sabit adımlı (1/120 s, 4 alt adım) top–doğru parçası fiziği + `validLine` (çizgi kuralları). Tarayıcı ve Node aynı kodu kullanır.
-- `js/levels.js` — **200 seviye** (101–150 Chapter 3, 151–200 Chapter 4, aşağıda). `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
+- `js/levels.js` — **500 seviye** (101–150 Chapter 3, 151–200 Chapter 4, 201–500 Chapter 5–10, aşağıda). `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
   `SECTIONS` = 10'luk ara başlıklar: Basics, Obstacles, Precision, Bank Shots, Boxes | Tight Ink, Mazes, Chains, Long Chains, Master. Dünya 400x700.
   (26 Kas'a kadar 6–14'lük 10 bölüm vardı; içerik/sıra aynı kaldı, sadece gruplar 10'luk oldu. reorder.cjs artık SECTIONS kullanıyor.)
   Alanlar: `ink`, `star3?`, `maxLines?`, `noDraw?: [[x,y,w,h]]`, `preview?`, `obstacles: [{type:'wall'|'hazard', a, b, w?}]`.
@@ -84,6 +84,28 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   (149 %0.4 hâlâ zirve); Summit %1–2.5. Kupa ve ricochet "kolay" katmanı neredeyse hiç üretilemiyor (doğal olarak zor mekanikler).
 - Kullanıcı Chapter 4'ü oynayıp geri bildirim verecek.
 
+## Chapter 5–10 (201–500): her 50 seviyede yeni mekanik (27 Kas, kullanıcı isteği)
+- Kullanıcı: "500 bölüme kadar çıkalım, hep aynı mekanizmalar olmasın; her 50 bölümde oyuna yeni bir şey eklensin ki oyuncu merak etsin."
+- Chapter'lar (tema · yeni): 5 Frozen Peaks `frost` · cam + kar (+ kazık) | 6 Windy Cliffs `cliffs` · rüzgâr | 7 Magnet Works `lab` · mıknatıs |
+  8 Sunken Reef `reef` · su | 9 Switch Factory `factory` · düğme/kapı + yürüyen bant | 10 Cosmic Drift `cosmos` · yerçekimi bölgeleri (+ finalde hepsi).
+- Menüde chapter kartında **"NEW · …"** etiketi (CHAPTERS[].feature), kilitliyken de görünür. Chapter'ın ilk seviyesi `preview: Infinity` + tanıtım metni;
+  yeni öğe getiren bölümlerin ilk seviyesinde de `hint` (tools/chapters5.json).
+- Fizik (physics.js, hepsi belirlenimci): `peg {c,r}`, `glass` (ilk gerçek sekmede kırılır → sim.broken), `ice` (sürtünmesiz; duvardan farkı az, tek başına
+  kullanılmıyor), `snow` (E 0.05, güçlü fren: sekmez), `belt {speed}` (yüzey hızı a→b), bölgeler `{type:'wind'|'water'|'grav', rect}`
+  (wind f:[ax,ay]; water drag/lift, kaldırma batma derinliğiyle yumuşak; grav g = yerçekimi çarpanı, eksi = ters), `magnet {c,r,k}` (k>0 çeker,
+  ivme k·(1−d/r)), `button {c,id}` + `gate {a,b,id,open?}` (düğme aynı id'li kapıları çevirir → sim.pressed). Çizgi bölgelere çizilebilir;
+  cam/kar/kapı/kazık/mıknatıs/düğme içinden geçemez. Çizim: themes.js Draw.{peg,glass,shards,ice,snow,belt,zone,magnet,button,gate}.
+- Üretim: `gen5.cjs <chapter> <bölüm> <adet> <tohum> [sn]` → `gen-out/ch<N>/s<bölüm>.jsonl`; `score4.cjs --dir gen-out/ch<N>` (çözücü + çözümü saklar);
+  `pick5.cjs <N>` (bölüm bantları: %8–45, 5–30, 4–25, 2.5–15, 0.4–6); `write5.cjs <N>` (levels.js + solutions.json + yedek; CHAPTERS/SECTIONS ekler).
+  gen5 kuralları: mekanik etkisizleşince (cam/kar→duvar, rüzgâr/su/mıknatıs/yerçekimi/düğme kaldırılır, bant→duvar) hiçbir çizgi kazanmamalı;
+  hedef mekaniğin devreye girdiği yolların nadir geçtiği, çizgiyle tek başına ulaşılamayan hücreye. Hedef türleri: open, cup, box (portal),
+  lid (cam kapaklı kutu), gated (kapı kapaklı kutu; düğme kapı açıkken kazanan yolların üstüne).
+  Dersler: havadaki parça alttan çizilen çizgiyle nadiren vurulur → tanıtım bölümlerinde parçayı **top sütununa** koy (colSeg); alan kuvvetleri
+  (mıknatıs/rüzgâr) düşen topu büker,
+  **RNG uyarısı:** solve.cjs/gen4/design/search araçlarındaki LCG `(seed*1103515245+12345)%2^31` çarpımı 2^53'ü aştığı için kısa döngüye giriyor
+  (gen5'te aynı seviyeler tekrar üretildi → mulberry32'ye geçildi). solve.cjs'te hâlâ eski LCG var: bulma oranları tutarlı ama başlangıçlar tekrar
+  ediyor olabilir; değiştirirsen tüm bulma oranları/star3 yeniden hesaplanmalı. "havada çarpma" kontrolü ivme sıçramasına bakar. `tools/shot.cjs` = tek ekran görüntüsü aracı.
+
 ## Kurallar (şu anki)
 - Çizgiler **düz doğru parçası** (kullanıcı kararı 24 Kas). Bas = A, sürükle, bırak = B. Yeni çizgi seçili kalır: uç tutamağı → merkez etrafında
   360° döner (uzunluk sabit); ortasından → taşınır; tekerlek döndürür; Shift = 15° adım. Seçiliyken Undo → "Delete".
@@ -137,7 +159,10 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   - Yeni **140 Launch Warp**: yay sağ altta, sola yukarı fırlatır; portal ağzı (284,155) → sol kutu. Bulma %8.8 (eski %0.3), 1–2 çizgi.
   - Yeni **147 Sky Hook**: top iki yayın arasına düşer; çizgi topu sağ yaya yollar, yay portala (160,250 r20) fırlatır → sağ kutu. Bulma %0.5.
   - Her ikisi --plain ile çözümsüz (portal şart).
-- Sıradaki: kullanıcı yeni 140/147'yi, geçmiş/açı düğmelerini ve Chapter 4'ü (151–200) denesin. Sonra para kazanma ya da Chapter 5.
+- 27 Kas: 201–500 yazıldı (6 chapter × 5 bölüm × 10). Bölüm bulma oranları: 1–4. bölümler bantlarda; **5. (en zor) bölümler çoğunlukla %5–15,
+  yalnız son 2–3 seviye %1–3** — bant (%0.4–6) dolmadı, 149 kadar zor değiller. Daha zor istenirse: RARE=1 ile çok daha fazla aday üret, ya da
+  5. bölümlere 2 parça (ör. cam + rüzgâr) koyan yapılandırma ekle.
+- Sıradaki: kullanıcı Chapter 5–10'u denesin (mekanikler anlaşılır mı, zorluk). Sonra para kazanma.
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).

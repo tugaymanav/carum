@@ -16,10 +16,14 @@ lvs.forEach((lv, i) => {
   let g = `<g transform="translate(${ox},${oy})"><text x="4" y="15" fill="#ccd" font-size="13" font-family="sans-serif">${lv.id} ${lv.name} · ink ${lv.ink}${lv.maxLines ? ' · max ' + lv.maxLines : ''}</text><g transform="translate(0,22) scale(${S})">`;
   g += `<rect width="400" height="700" fill="#0e1120" stroke="#334"/>`;
   for (const r of lv.noDraw || []) g += `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="#ffffff14" stroke="#ffffff33" stroke-dasharray="6 6"/>`;
-  const COL = { hazard: '#ff4d6d', wall: '#8a90ad', spring: '#4ade80' };
+  const COL = { hazard: '#ff4d6d', wall: '#8a90ad', spring: '#4ade80', glass: '#bdeeff', ice: '#7cc6e8', snow: '#ffffff', belt: '#ffd166', gate: '#ff9f1c' };
   const segSvg = (q, o, extra = '') => `<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="${COL[o.type]}" stroke-width="${o.w || 12}" stroke-linecap="round" ${extra}/>`;
   for (const o of lv.obstacles) {
     if (o.type === 'bumper') { g += `<circle cx="${o.c[0]}" cy="${o.c[1]}" r="${o.r}" fill="#ff9f1c"/>`; continue; }
+    if (Ph.ZONES && Ph.ZONES.has(o.type)) { const C = { water: '#3fa0e655', wind: '#ffffff22', grav: '#9b5de544' }[o.type]; g += `<rect x="${o.rect[0]}" y="${o.rect[1]}" width="${o.rect[2]}" height="${o.rect[3]}" fill="${C}" stroke="#ffffff55" stroke-dasharray="5 5"/><text x="${o.rect[0] + 6}" y="${o.rect[1] + 20}" fill="#fff" font-size="16">${o.type === 'wind' ? 'wind ' + o.f.map(Math.round) : o.type === 'grav' ? 'g×' + o.g : 'water'}</text>`; continue; }
+    if (o.type === 'peg') { g += `<circle cx="${o.c[0]}" cy="${o.c[1]}" r="${o.r}" fill="#8a90ad"/>`; continue; }
+    if (o.type === 'magnet') { const col = (o.k ?? 1800) > 0 ? '#4361ee' : '#ff4d6d'; g += `<circle cx="${o.c[0]}" cy="${o.c[1]}" r="${o.r || 120}" fill="none" stroke="${col}" stroke-dasharray="4 6"/><circle cx="${o.c[0]}" cy="${o.c[1]}" r="12" fill="${col}"/>`; continue; }
+    if (o.type === 'button') { g += `<circle cx="${o.c[0]}" cy="${o.c[1]}" r="${o.r || 14}" fill="#ff9f1c"/><text x="${o.c[0] - 5}" y="${o.c[1] + 5}" fill="#fff" font-size="14">${o.id}</text>`; continue; }
     if (o.type === 'portal') { for (const [m, c] of [[o.a, '#c084fc'], [o.b, '#38bdf8']]) g += `<circle cx="${m[0]}" cy="${m[1]}" r="${o.r || 20}" fill="none" stroke="${c}" stroke-width="5"/>`; continue; }
     if (Ph.isDyn(o)) for (let k = 1; k <= 6; k++) g += segSvg(Ph.poseAt(o, k * 0.25), o, 'opacity=".18"');   // 0.25 s aralıklı hayaletler
     g += segSvg([o.a[0], o.a[1], o.b[0], o.b[1]], o);

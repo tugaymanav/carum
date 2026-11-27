@@ -1,3 +1,6 @@
 tools/test-out/
 tools/gen-out/*
 !tools/gen-out/chapter4.jsonl
+!tools/gen-out/ch*/
+tools/gen-out/ch*/*
+!tools/gen-out/ch*/chapter.jsonl

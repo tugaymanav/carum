@@ -2,11 +2,13 @@
 // Sonuçlar tools/gen-out/scores.json'da önbelleğe alınır (anahtar: engeller). Kullanım: node tools/score4.cjs [--budget 12000]
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
 const Ph = require('../js/physics.js');
-const dir = path.join(__dirname, 'gen-out'), SF = path.join(dir, 'scores.json'), tmp = path.join(dir, 'tmp');
+// --dir gen-out/ch5: yalnız o klasörün tüm .jsonl dosyaları (Chapter 5+). Önbellek her zaman gen-out/scores.json.
+const di = process.argv.indexOf('--dir'), SUB = di >= 0 ? path.resolve(process.argv[di + 1]) : null;
+const root = path.join(__dirname, 'gen-out'), dir = SUB || root, SF = path.join(root, 'scores.json'), tmp = path.join(root, 'tmp');
 fs.mkdirSync(tmp, { recursive: true });
 const bi = process.argv.indexOf('--budget'), BUDGET = bi >= 0 ? process.argv[bi + 1] : '12000';
 const scores = fs.existsSync(SF) ? JSON.parse(fs.readFileSync(SF, 'utf8')) : {};
-const files = fs.readdirSync(dir).filter(f => f.endsWith('.jsonl') && !/^(pool|smoke|chapter4)/.test(f) && (!f.includes('rico') || f.startsWith('c-rico')));
+const files = fs.readdirSync(dir).filter(f => f.endsWith('.jsonl') && (SUB ? !/^(smoke|chapter)/.test(f) : !/^(pool|smoke|chapter4)/.test(f) && (!f.includes('rico') || f.startsWith('c-rico'))));
 const todo = [];
 for (const f of files) for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split(/\r?\n/).filter(Boolean)) {
   const p = JSON.parse(line), key = JSON.stringify(p.level.obstacles);
@@ -35,7 +37,7 @@ const next = () => {
   p.on('close', () => {
     running--; done++;
     let b = null; try { b = Object.values(JSON.parse(o))[0]; } catch (e) {}
-    scores[t.key] = { findRate: b ? b.findRate : 0, solved: !!b, minLines: b ? b.minLines : 0, wNat: wNat(t.lv) };
+    scores[t.key] = { findRate: b ? b.findRate : 0, solved: !!b, minLines: b ? b.minLines : 0, wNat: wNat(t.lv), sol: b ? { ink: b.ink, t: b.t, robust: b.robust, lines: b.lines } : null };
     if (done % 8 === 0) { save(); console.log(`${done}/${todo.length}`); }
     next();
   });
