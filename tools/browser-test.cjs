@@ -34,7 +34,7 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
   await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 760, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: 'file:///' + path.resolve(__dirname, '..', 'index.html').split(path.sep).join('/') });
   await sleep(800);
-  await ev(`localStorage.clear()`);
+  await ev(`localStorage.clear()`); await ev(`document.getElementById('bDailyClose').click()`);
   await shot('00-menu');
 
   // 1) Gerçek fare çizimi: 1. seviye, topun altına sağa eğik çizgi
@@ -160,6 +160,50 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
     check(`açı göstergesi "${await ev("document.getElementById('angle').textContent")}"`, await ev("document.getElementById('angle').textContent") === a3.toFixed(1) + '°');
     await step(1);
     await shot('11-rotate');
+  }
+
+  // j) günlük ödüller + çözüm (27 Kas)
+  {
+    await ev('Game.resetDaily()'); await ev('Game.resetHints()'); await ev('Game.dayShift = 0');
+    const vis = id => ev(`!document.getElementById('${id}').classList.contains('hidden')`);
+    const click = id => ev(`document.getElementById('${id}').click()`);
+    await ev('Game.load(122)'); await sleep(80);
+    check('çözüm düğmesi görünür (122)', await vis('bSol'));
+    await click('bSol'); await sleep(100);
+    check('jeton yokken çözüm kutusu: düğme kapalı', await ev("document.getElementById('bUseSol').disabled") && /Daily|daily/.test(await ev("document.getElementById('solTxt').textContent")));
+    await shot('12-sol-empty');
+    await click('bSolDaily'); await sleep(100);
+    check('kutudan günlük ödüle geçiş', await vis('daily') && !(await vis('solBox')));
+    // 7 gün art arda: 1+1+2+0+1+2+2 = 9 ipucu, 2 çözüm (4. ve 7. gün)
+    const got = [];
+    for (let d = 0; d < 7; d++) { await ev(`Game.dayShift = ${d}`); got.push(await ev('JSON.stringify(Game.claim())')); }
+    let D = await ev('Game.daily'), H = await ev('Game.hints');
+    check(`7 gün: seri ${D.streak}, çözüm ${D.sols.tokens}, ipucu ${H.tokens} (${got.join(' ')})`, D.streak === 7 && D.sols.tokens === 2 && H.tokens === 3 + 9);
+    check('aynı gün ikinci kez alınamaz', await ev('Game.claim()') === null);
+    await ev('Game.openDaily()'); await sleep(100); await shot('13-daily-week');
+    check(`8. gün döngü başı, sıradaki çözüm ${D.toSol} gün sonra`, D.toSol === 4);
+    // gün atlanınca seri sıfırlanır
+    await ev('Game.dayShift = 8'); D = await ev('Game.daily');
+    check(`bir gün atlanınca seri 1'e döner (sıradaki ${D.next})`, D.next === 1 && D.canClaim);
+    await ev('Game.openDaily()'); await sleep(100); await shot('14-daily-reset');
+    await click('bDailyClose');
+    // çözümü kullan → çizgiler yerleşir, tam yol, kazanınca 1★
+    await ev('Game.dayShift = 0'); await ev('Game.load(122)'); await sleep(80);
+    await click('bSol'); await sleep(100); await click('bUseSol'); await sleep(100);
+    D = await ev('Game.daily'); const pv = await ev('Game.preview');
+    check(`çözüm kullanıldı: jeton ${D.sols.tokens}, çizgi ${(await ev('Game.lines')).length}, önizleme ${pv.end}`, D.sols.tokens === 1 && D.sols.used.includes(122) && pv.end === 'win');
+    await shot('15-solution');
+    await ev('localStorage.removeItem("carom.v1")');
+    await ev('Game.drop()');
+    for (let i = 0; i < 80 && await ev('Game.state') === 'run'; i++) await sleep(150);
+    await sleep(600);
+    const stars = await ev("document.querySelectorAll('#stars span:not(.off)').length");
+    check(`çözümle kazanınca 1★ (${await ev('Game.state')}, ${stars}★)`, await ev('Game.state') === 'win' && stars === 1);
+    await shot('16-solution-win');
+    await click('bRetry'); await ev('Game.setLines([])'); await click('bSol'); await sleep(100);
+    check('açılmış seviyede çözüm bedava yeniden yerleşir', (await ev('Game.lines')).length > 0 && (await ev('Game.daily')).sols.tokens === 1 && !(await vis('solBox')));
+    await ev('Game.resetDaily()'); await ev('Game.resetHints()');
+    await ev('Game.dayShift = 0');
   }
   if (process.env.QUICK) { console.log('hatalar:', errors.length ? errors : 'yok'); br.kill(); process.exit(0); }
 

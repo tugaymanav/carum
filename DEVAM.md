@@ -11,7 +11,8 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - Seviyeleri değiştirdikten sonra tam akış (seviye başına paralel çalıştırmak hızlı):
   1. `node tools/solve.cjs --json > tools/solutions.json`
   2. `node tools/star3.cjs` — 3★ eşiklerini yeniden yazar
-  3. `node tools/browser-test.cjs` — başsız Chrome: çizim/döndürme/taşıma/çizgi sınırı/yasak bölge kontrolleri + tüm seviyeleri oynar; görüntüler `tools/test-out/`
+  3. `node tools/export-solutions.cjs` — oyundaki "Show solution" için js/solutions.js
+  4. `node tools/browser-test.cjs` — başsız Chrome: çizim/döndürme/taşıma/çizgi sınırı/yasak bölge kontrolleri + tüm seviyeleri oynar; görüntüler `tools/test-out/`
 - Seviye araçları (24 Kas):
   - `node tools/solve-all.cjs [ilk-son | id,id]` — çözücüyü 8 paralel süreçte çalıştırır, solutions.json'a birleştirir; çizgisiz kazanılan seviyeyi uyarır.
     (1. adımın yerine bunu kullan: 100 seviye ≈ 10 dk.)
@@ -162,7 +163,17 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - 27 Kas: 201–500 yazıldı (6 chapter × 5 bölüm × 10). Bölüm bulma oranları: 1–4. bölümler bantlarda; **5. (en zor) bölümler çoğunlukla %5–15,
   yalnız son 2–3 seviye %1–3** — bant (%0.4–6) dolmadı, 149 kadar zor değiller. Daha zor istenirse: RARE=1 ile çok daha fazla aday üret, ya da
   5. bölümlere 2 parça (ör. cam + rüzgâr) koyan yapılandırma ekle.
-- Sıradaki: kullanıcı Chapter 5–10'u denesin (mekanikler anlaşılır mı, zorluk). Sonra para kazanma.
+- **Günlük ödüller + Show solution (27 Kas, kullanıcı isteği — 122'ye kadar oynadı):** "çözüm yalnız kazanımla gelsin, günlük giriş ödülü olsun, 3–4 günde bir çözüm".
+  7 günlük döngü: 💡1, 💡1, 💡2, **🔑**, 💡1, 💡2, **🔑+💡2** (çözüm 4. ve 7. gün). Gün atlanırsa döngü 1. güne döner. Gün = yerel takvim günü.
+  Menüde sağ üstte 💡/🔑 sayıları + 🎁 (alınabilirse kırmızı nokta + sallanır); günün ilk menü açılışında pencere kendiliğinden açılır.
+  Seviyede 🔑 düğmesi (ipucunun yanında; öğretici/preview:Infinity seviyelerde gizli): jeton harcar, `js/solutions.js`teki çizgileri yerleştirir,
+  tam yol açılır; açılmış seviyede tekrar basınca bedava yerleşir. Çözüm çizgileri **aynen** atılırsa en fazla 1★ (oynatıcı kendi çizerse normal yıldız).
+  Jeton yokken kutu "sıradaki çözüm N gün sonra" der ve günlük ödüle yönlendirir. Başlangıç çözüm jetonu 0. Kayıt: `carom.daily.v1`, `carom.sol.v1`.
+  `js/solutions.js` üretilir: `node tools/export-solutions.cjs` (solutions.json → yoksa yedek; her çözüm oyunun fiziğiyle doğrulanır, 500/500).
+  **Seviye/çözüm değiştikten sonra star3'ün ardından bunu da çalıştır.** Test kancaları: `Game.daily`, `Game.dayShift = n`, `Game.claim()`,
+  `Game.resetDaily()`, `Game.giveSolutions(n)`, `Game.openDaily()`. browser-test'te j) bölümü (QUICK'te de çalışır).
+  Para kazanma konuşmasında: 🔑 reklamla/satın alımla da verilsin mi, seri koruma (kaçırılan günü reklamla kurtarma) eklensin mi — karar bekliyor.
+- Kullanıcı 122. seviyeye kadar oynadı (27 Kas). Sıradaki: Chapter 5–10 denensin (mekanikler anlaşılır mı, zorluk). Sonra para kazanma.
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).

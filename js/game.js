@@ -24,7 +24,63 @@
   const persistHints = () => { try { localStorage.setItem(HINT_KEY, JSON.stringify(hints)); } catch (e) {} };
   const hinted = id => hints.used.includes(id);
   let debugFull = false;   // test kancası: tüm seviyelerde tam önizleme
-  const fullPreview = () => debugFull || level.id <= TUTORIAL || hinted(level.id);
+  const fullPreview = () => debugFull || level.id <= TUTORIAL || hinted(level.id) || solved(level.id);
+
+  // ---- Günlük ödüller + çözüm (27 Kas, kullanıcı isteği) ----
+  // Her gün girişte bir ödül; 7 günlük döngü. Gün atlanırsa döngü 1. güne döner. Çözüm (🔑) yalnız buradan kazanılır:
+  // 4. ve 7. günler (3–4 günde bir). Çözüm = o seviyede çözücünün çizgilerini yerleştirir (js/solutions.js) + tam yol;
+  // açılan seviye kalıcı (tekrar yerleştirmek bedava). Çözüm çizgileri aynen atılırsa en fazla 1★.
+  const DAILY_KEY = 'carom.daily.v1', SOL_KEY = 'carom.sol.v1', SOLUTIONS = window.SOLUTIONS || {};
+  const REWARDS = [{ h: 1 }, { h: 1 }, { h: 2 }, { s: 1 }, { h: 1 }, { h: 2 }, { s: 1, h: 2 }];
+  let daily = { last: null, streak: 0 };   // last = son alınan gün (yerel gün numarası), streak = art arda gün sayısı
+  let sols = { tokens: 0, used: [] };
+  try { daily = Object.assign(daily, JSON.parse(localStorage.getItem(DAILY_KEY)) || {}); } catch (e) {}
+  try { sols = Object.assign(sols, JSON.parse(localStorage.getItem(SOL_KEY)) || {}); } catch (e) {}
+  const persistDaily = () => { try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); localStorage.setItem(SOL_KEY, JSON.stringify(sols)); } catch (e) {} };
+  const solved = id => sols.used.includes(id);
+  let dayShift = 0;   // test kancası: takvimi ileri al (gün)
+  const now = () => Date.now() + dayShift * 864e5;
+  const today = () => { const t = now(); return Math.floor((t - new Date(t).getTimezoneOffset() * 6e4) / 864e5); };
+  const canClaim = () => daily.last !== today();
+  const alive = () => daily.last != null && daily.last >= today() - 1;          // seri sürüyor mu (dün ya da bugün alındı)
+  const nextStreak = () => !canClaim() ? daily.streak : alive() ? daily.streak + 1 : 1;   // bugünün gün numarası
+  const rewardOf = day => REWARDS[(day - 1) % REWARDS.length];
+  // sıradaki çözüme kaç gün var (0 = bugün alınabilir)
+  function daysToSolution() {
+    const k0 = canClaim() ? 0 : 1, first = nextStreak() + k0;
+    for (let k = 0; k < REWARDS.length; k++) if (rewardOf(first + k).s) return k0 + k;
+    return Infinity;
+  }
+  const rewardHtml = r => (r.s ? '<span>🔑</span>' : '') + (r.h ? `<span>💡${r.h > 1 ? '<sub>×' + r.h + '</sub>' : ''}</span>` : '');
+  function renderDaily() {
+    const cur = nextStreak(), week = Math.floor((cur - 1) / REWARDS.length), got = alive() ? daily.streak : 0;
+    $('dDays').innerHTML = REWARDS.map((r, i) => {
+      const d = week * REWARDS.length + i + 1, cls = d <= got ? ' got' : d === cur && canClaim() ? ' today' : '';
+      return `<div class="day${cls}${r.s ? ' key' : ''}"><small>Day ${d}</small><div>${rewardHtml(r)}</div>${d <= got ? '<i>✓</i>' : ''}</div>`;
+    }).join('');
+    const c = $('bClaim'); c.disabled = !canClaim();
+    if (canClaim()) c.textContent = 'Claim';
+    else {
+      const t = now(), mid = new Date(t); mid.setHours(24, 0, 0, 0); const m = Math.max(1, Math.ceil((mid - t) / 6e4));
+      c.textContent = `Next reward in ${Math.floor(m / 60)}h ${m % 60}m`;
+    }
+    $('dStreak').textContent = got ? `🔥 ${got}-day streak` : 'Start your streak today';
+    $('dHave').textContent = `You have 💡 ${hints.tokens} · 🔑 ${sols.tokens}`;
+  }
+  function openDaily() { renderDaily(); $('daily').classList.remove('hidden'); }
+  function claimDaily() {
+    if (!canClaim()) return null;
+    const d = nextStreak(), r = rewardOf(d);
+    hints.tokens += r.h || 0; sols.tokens += r.s || 0;
+    daily = { last: today(), streak: d }; persistHints(); persistDaily();
+    renderDaily(); updateMenuBar(); if (level && !$('play').classList.contains('hidden')) updateUI();
+    const el = $('dDays').querySelectorAll('.day')[(d - 1) % REWARDS.length]; if (el) el.classList.add('pop');
+    return r;
+  }
+  function updateMenuBar() {
+    $('mHints').textContent = hints.tokens; $('mSols').textContent = sols.tokens;
+    $('bDaily').classList.toggle('ready', canClaim());
+  }
 
   // Reklam: şimdilik yer tutucu (3 sn geri sayım). Mobilde AdMob ödüllü reklamla değiştirilecek; söz true = ödül hak edildi.
   const Ads = {
@@ -99,12 +155,15 @@
       g.appendChild(b);
     }
     const n = g.querySelector('.lv.next'); if (n) n.scrollIntoView({ block: 'center' });
+    updateMenuBar();
+    if (canClaim() && autoShown !== today()) { autoShown = today(); openDaily(); }   // günde bir kez kendiliğinden açılır
   }
+  let autoShown = null;
 
   // ---- Seviye ----
   function load(id) {
     level = LEVELS.find(l => l.id === id); lines = []; drag = null; sel = -1; runPath = []; ghost = [];
-    history = []; attemptNo = 0; solo = 0; toEdit(); renderHist();
+    history = []; attemptNo = 0; solo = 0; solKey = ''; toEdit(); renderHist();
     $('menu').classList.add('hidden'); $('win').classList.add('hidden'); $('play').classList.remove('hidden');
     $('lvNum').textContent = level.id; $('lvName').textContent = level.name;
     $('hint').textContent = level.hint || '';
@@ -141,6 +200,10 @@
     hb.classList.toggle('hidden', level.id <= TUTORIAL || level.preview === Infinity);   // tam önizlemeli seviyede ipucu gereksiz
     hb.classList.toggle('on', hinted(level.id));
     $('hintCount').textContent = hinted(level.id) ? '✓' : hints.tokens;
+    const sb = $('bSol');
+    sb.classList.toggle('hidden', level.id <= TUTORIAL || level.preview === Infinity || !SOLUTIONS[level.id]);
+    sb.classList.toggle('on', solved(level.id));
+    $('solCount').textContent = solved(level.id) ? '✓' : sols.tokens;
     const rotOn = sel >= 0 && state === 'edit';
     $('rot').classList.toggle('hidden', !rotOn); $('hist').classList.toggle('hidden', rotOn);
     if (rotOn) $('angle').textContent = angleF(lines[sel]).toFixed(1) + '°';
@@ -207,16 +270,44 @@
   $('bAdHint').onclick = () => { $('hintBox').classList.add('hidden'); Ads.showRewarded().then(ok => { if (ok) grantHint(); }); };
   $('bNoHint').onclick = () => $('hintBox').classList.add('hidden');
 
+  // ---- Çözüm akışı ----
+  let solKey = '';   // yerleştirilen çözümün çizgileri (JSON); aynen atılırsa yıldız 1 ile sınırlı
+  function placeSolution() {
+    toEdit(); lines = SOLUTIONS[level.id].map(s => s.map(p => [...p])); sel = -1; solo = 0;
+    solKey = JSON.stringify(lines); prevKey = ''; renderHist(); updateUI();
+    toast('Solution placed — press Drop', true);
+  }
+  function openSol() {
+    if (state === 'run' || !SOLUTIONS[level.id]) return;
+    if (solved(level.id)) { placeSolution(); return; }
+    const t = sols.tokens, use = $('bUseSol'), d = daysToSolution();
+    use.disabled = t <= 0; use.textContent = t > 0 ? `Show solution (${t} left)` : 'No solutions left';
+    $('solTxt').textContent = t > 0 ? 'Places lines that solve this level. Solving it this way gives 1 ★.'
+      : d === 0 ? "Claim today's daily reward to get one!" : `Earn solutions from Daily Rewards — next one in ${d} day${d > 1 ? 's' : ''}.`;
+    $('solBox').classList.remove('hidden');
+  }
+  $('bSol').onclick = openSol;
+  $('bUseSol').onclick = () => {
+    if (sols.tokens <= 0) return;
+    sols.tokens--; if (!solved(level.id)) sols.used.push(level.id); persistDaily();
+    $('solBox').classList.add('hidden'); placeSolution();
+  };
+  $('bSolDaily').onclick = () => { $('solBox').classList.add('hidden'); openDaily(); };
+  $('bNoSol').onclick = () => $('solBox').classList.add('hidden');
+  $('bDaily').onclick = openDaily;
+  $('bClaim').onclick = claimDaily;
+  $('bDailyClose').onclick = () => $('daily').classList.add('hidden');
+
   function toast(msg, good) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show'); t.classList.toggle('good', !!good);
     clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1100);
   }
 
   function onWin() {
-    const used = Ph.inkOf(lines), s = starsFor(used);
+    const used = Ph.inkOf(lines), withSol = !!solKey && JSON.stringify(dropLines) === solKey, s = withSol ? 1 : starsFor(used);
     save[level.id] = Math.max(starsOf(level.id), s); persist();
     $('stars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= s ? '' : 'off'}">★</span>`).join('');
-    $('winInk').textContent = `Ink used: ${Math.round(100 * used / level.ink)}%`;
+    $('winInk').textContent = withSol ? 'Solved with the solution — draw your own lines for more ★' : `Ink used: ${Math.round(100 * used / level.ink)}%`;
     $('bNext').style.display = LEVELS.some(l => l.id === level.id + 1) ? '' : 'none';
     setTimeout(() => $('win').classList.remove('hidden'), 450);
   }
@@ -338,7 +429,7 @@
   $('bRetry').onclick = () => { $('win').classList.add('hidden'); toEdit(); };
   $('bNext').onclick = () => load(level.id + 1);
   window.addEventListener('keydown', e => {
-    if ($('play').classList.contains('hidden') || !$('hintBox').classList.contains('hidden') || !$('ad').classList.contains('hidden')) return;
+    if ($('play').classList.contains('hidden') || ['hintBox', 'ad', 'solBox', 'daily'].some(k => !$(k).classList.contains('hidden'))) return;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $('bGo').onclick(); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('bUndo').onclick();
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel >= 0) $('bUndo').onclick();
@@ -540,6 +631,10 @@
     get solo() { return solo; }, select(i) { sel = i; updateUI(); }, rotate: d => rotateSel(d), angle: i => angleF(lines[i]),
     set debugFull(v) { debugFull = v; prevKey = ''; }, get hints() { return JSON.parse(JSON.stringify(hints)); },
     resetHints() { hints = { tokens: HINT_START, used: [] }; persistHints(); if (level) updateUI(); },
+    get daily() { return { ...daily, today: today(), canClaim: canClaim(), next: nextStreak(), toSol: daysToSolution(), sols: JSON.parse(JSON.stringify(sols)) }; },
+    set dayShift(v) { dayShift = v; updateMenuBar(); }, claim: () => claimDaily(), openDaily,
+    resetDaily() { daily = { last: null, streak: 0 }; sols = { tokens: 0, used: [] }; persistDaily(); updateMenuBar(); if (level) updateUI(); },
+    giveSolutions(n) { sols.tokens += n; persistDaily(); updateMenuBar(); if (level) updateUI(); },
   };
 
   showMenu();
