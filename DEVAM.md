@@ -24,7 +24,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 
 ## Yapı
 - `js/physics.js` — sabit adımlı (1/120 s, 4 alt adım) top–doğru parçası fiziği + `validLine` (çizgi kuralları). Tarayıcı ve Node aynı kodu kullanır.
-- `js/levels.js` — **150 seviye** (101–150 Chapter 3, aşağıda). `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
+- `js/levels.js` — **200 seviye** (101–150 Chapter 3, 151–200 Chapter 4, aşağıda). `CHAPTERS` = 50'lik chapter + oyun alanı teması (1–50 Sunny Skies/pastel, 51–100 Starlit Night/night).
   `SECTIONS` = 10'luk ara başlıklar: Basics, Obstacles, Precision, Bank Shots, Boxes | Tight Ink, Mazes, Chains, Long Chains, Master. Dünya 400x700.
   (26 Kas'a kadar 6–14'lük 10 bölüm vardı; içerik/sıra aynı kaldı, sadece gruplar 10'luk oldu. reorder.cjs artık SECTIONS kullanıyor.)
   Alanlar: `ink`, `star3?`, `maxLines?`, `noDraw?: [[x,y,w,h]]`, `preview?`, `obstacles: [{type:'wall'|'hazard', a, b, w?}]`.
@@ -63,6 +63,26 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - Tasarım dersleri: **düz yay kötü** (top dikey zıplar, çizgi fırlatışı değiştiremez) → eğik yay kullan. Top doğrudan yaya/portala
   düşmemeli (çizgisiz kazanma). Kapalı kutuda hedef + içinde portal çıkışı = portal kesin şart ve sağlam. Yay→yay zinciri kaotik.
   2–3 çizgili zincirler için önce `search3.cjs` (ara noktalı); hareketli engelleri yavaşlatmak sağlamlığı artırır.
+
+## Chapter 4: Sunset Canyon (151–200) — 149 tarzı, üretilmiş seviyeler (27 Kas)
+- Kullanıcı 149'u en çok sevdi, "bu mantıkta daha çok" istedi → Chapter 4. Tema `canyon` (themes.js): şeftali→leylak gün batımı, güneş,
+  mesa katmanları; çizgi `#118ab2`, portal mor → pembe, geçmiş paleti temaya özel.
+- Bölümler: 151–160 **Launch Pads** (1 yay + portal kutu), 161–170 **Cup Shots** (hedef havada üstü açık kupada, portal yok),
+  171–180 **Twin Springs** (2 yay), 181–190 **Ricochet** (havada sekme duvarı/diken — çözüm en az birini kullanır), 191–200 **Summit** (karışık).
+  151'de `hint` metni var. İsimler ilk yazımda `tools/names4.json`dan; reorder.cjs 151 sonrası levels.js asıl kaynak (write4 yeniden çalışırsa sıra/isim eşleşmesi bozulur).
+- Akış (hepsi tools/):
+  1. `node gen4.cjs <pad|cup|twin|rico|mix> <easy|mid|hard> <adet> <tohum> [sn] > gen-out/x.jsonl` — rastgele yerleşim; ağız/kupa yay
+     fırlatışlarının nadir geçtiği yere; çizgisiz kaybetmeli, yay+portal çıkarılınca hiçbir çizgi kazanmamalı; zor katmanda ağız hedeften 150+ uzak.
+  2. `node score4.cjs [--budget 12000]` — havuzu RESMÎ çözücüyle puanlar (findRate + wNat), `gen-out/scores.json` önbellek.
+     (solve.cjs artık `LEVEL_FILE=x.json` kabul eder; DİKKAT: solve.cjs ilk sayısal argümanı id sanır → id'yi --budget'tan önce ver.)
+  3. `node pick4.cjs` — bulma oranı bantlarıyla 5×10 seçer (Launch %8–45, Cup %3–25, Twin %2.5–15, Rico %1.5–10, Summit %0.3–3 + wNat ≤ 2),
+     `lib4.presentable`: yuvarlanmış çözüm kazanmalı, top ekranın üstünden çıkmamalı, havadaki ekler süs olmamalı.
+  4. `node write4.cjs` — levels.js'e 151–200 yazar (eski Chapter 4 bloğunu siler), çözümleri manual-solutions.json'a yedekler.
+  5. solve-all 151-200 → star3 → mech-check → browser-test. Görsel: `POOL=gen-out/chapter4.jsonl SCALE=0.36 COLS=10 node sheet.cjs 1-50 out.png`.
+- **Ders:** benim rastgele-çizgi ölçümüm (gen4 w1/w2/rAvg) zorluğu olduğundan yüksek gösterdi; ilk seçimde Summit bile çözücüyle %7–22
+  çıktı (hedef portala yakınsa "hedefe yaklaş" tırmanması doğrudan ağza gider). Seçimde resmî bulma oranı kullan. Havuzda %1 altı aday çıkmadı
+  (149 %0.4 hâlâ zirve); Summit %1–2.5. Kupa ve ricochet "kolay" katmanı neredeyse hiç üretilemiyor (doğal olarak zor mekanikler).
+- Kullanıcı Chapter 4'ü oynayıp geri bildirim verecek.
 
 ## Kurallar (şu anki)
 - Çizgiler **düz doğru parçası** (kullanıcı kararı 24 Kas). Bas = A, sürükle, bırak = B. Yeni çizgi seçili kalır: uç tutamağı → merkez etrafında
@@ -117,7 +137,7 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   - Yeni **140 Launch Warp**: yay sağ altta, sola yukarı fırlatır; portal ağzı (284,155) → sol kutu. Bulma %8.8 (eski %0.3), 1–2 çizgi.
   - Yeni **147 Sky Hook**: top iki yayın arasına düşer; çizgi topu sağ yaya yollar, yay portala (160,250 r20) fırlatır → sağ kutu. Bulma %0.5.
   - Her ikisi --plain ile çözümsüz (portal şart).
-- Sıradaki: kullanıcı yeni 140/147'yi + geçmiş/açı düğmelerini denesin. Sonra 149 tarzında yeni seviyeler (Chapter 4?), ya da para kazanma.
+- Sıradaki: kullanıcı yeni 140/147'yi, geçmiş/açı düğmelerini ve Chapter 4'ü (151–200) denesin. Sonra para kazanma ya da Chapter 5.
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).

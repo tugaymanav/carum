@@ -100,6 +100,39 @@
         }
       },
     },
+    // Chapter 4 — Sunset Canyon: şeftaliden leylağa gün batımı, alçalan güneş, katmanlı kanyon kayaları (mesa), uzak kuşlar
+    canyon: {
+      sky: ['#ffd8b0', '#d7c4f2'],
+      shadow: 'rgba(90,50,60,.16)',
+      wall: '#fffaf3', wallEdge: '#e0bfa6',
+      hazard: '#ff4d6d', hazardGlow: 0,
+      zoneFill: 'rgba(120,60,70,.06)', zoneStripe: 'rgba(120,60,70,.13)',
+      goalFill: '#ffffff', goalRing: '#ff9f1c', goalGlow: 0,
+      line: '#118ab2', lineSel: '#0b6d8e', lineGlow: 0, lineBad: '#ff8fa3',
+      dot: 'rgba(17,138,178,.55)', handle: '#ffffff', handleEdge: '#118ab2', ring: 'rgba(17,138,178,.3)',
+      ghost: 'rgba(232,97,58,.5)', label: 'rgba(70,40,60,.88)', labelText: '#ffffff', trail: 'rgba(255,138,91,', x: '#ff4d6d',
+      spring: '#2bb673', springDark: '#1d8a56', portal: ['#9b5de5', '#ff5fa2'],
+      history: ['#e85d04', '#d00070', '#5a189a', '#2b9348', '#6c4f3d'],
+      bg(c, W, H) {
+        // güneş
+        const sun = c.createRadialGradient(290, 250, 10, 290, 250, 120);
+        sun.addColorStop(0, 'rgba(255,240,200,.95)'); sun.addColorStop(.35, 'rgba(255,200,140,.55)'); sun.addColorStop(1, 'rgba(255,200,140,0)');
+        c.fillStyle = sun; c.fillRect(150, 110, 280, 280);
+        c.fillStyle = 'rgba(255,236,190,.9)'; c.beginPath(); c.arc(290, 250, 34, 0, 7); c.fill();
+        // uzak kuşlar
+        c.strokeStyle = 'rgba(90,50,70,.25)'; c.lineWidth = 2; c.lineCap = 'round';
+        for (const [x, y, k] of [[80, 120, 1], [104, 108, .8], [150, 160, .7]]) {
+          c.beginPath(); c.moveTo(x - 7 * k, y); c.quadraticCurveTo(x - 3 * k, y - 5 * k, x, y); c.quadraticCurveTo(x + 3 * k, y - 5 * k, x + 7 * k, y); c.stroke();
+        }
+        // mesa katmanları (uzaktan yakına koyulaşır)
+        const mesa = (col, pts) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); for (const p of pts) c.lineTo(p[0], p[1]); c.lineTo(W, H); c.fill(); };
+        mesa('rgba(200,120,140,.22)', [[0, 470], [60, 470], [75, 440], [150, 440], [165, 480], [250, 480], [262, 430], [330, 430], [345, 470], [400, 470]]);
+        mesa('rgba(190,100,90,.28)', [[0, 560], [40, 560], [55, 530], [120, 530], [135, 575], [230, 575], [245, 545], [300, 545], [318, 580], [400, 580]]);
+        mesa('rgba(170,85,70,.34)', [[0, 640], [90, 640], [104, 615], [190, 615], [205, 650], [310, 650], [322, 628], [400, 628]]);
+        // kum zemin
+        c.fillStyle = 'rgba(240,190,140,.45)'; c.beginPath(); c.moveTo(0, 675); c.quadraticCurveTo(200, 662, W, 676); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+      },
+    },
   };
 
   // ---- Ortak çizim (chunky stil) ----

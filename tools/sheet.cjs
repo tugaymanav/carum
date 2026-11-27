@@ -4,9 +4,12 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const Ph = require('../js/physics.js'), LEVELS = require('../js/levels.js');
 const [a, b] = (process.argv[2] || '1-24').split('-').map(Number);
 const outPng = path.resolve(process.argv[3] || path.join(__dirname, 'test-out', `sheet-${a}-${b}.png`));
-const sols = JSON.parse(fs.readFileSync(path.join(__dirname, 'solutions.json'), 'utf8'));
+let sols = JSON.parse(fs.readFileSync(path.join(__dirname, 'solutions.json'), 'utf8'));
+// POOL=dosya.jsonl: gen4.cjs çıktısını çiz (sıra numarası id olur, çözüm = üreticinin en iyi çizgileri)
+const POOL = process.env.POOL ? fs.readFileSync(process.env.POOL, 'utf8').trim().split(/\r?\n/).map(JSON.parse) : null;
+if (POOL) { sols = {}; POOL.forEach((p, i) => { p.level.id = i + 1; p.level.name = `${p.kind}/${p.tier} w${Math.max(p.w1, p.w2)} r${p.rAvg}`; sols[i + 1] = { ...p.best, minLines: p.best.lines.length, findRate: p.rBest }; }); }
 const S = +process.env.SCALE || 0.5, cols = +process.env.COLS || 6, CW = 400 * S, CH = 700 * S + 22;
-const lvs = LEVELS.filter(l => l.id >= a && l.id <= (b || a));
+const lvs = (POOL ? POOL.map(p => p.level) : LEVELS).filter(l => l.id >= a && l.id <= (b || a));
 let svg = '';
 lvs.forEach((lv, i) => {
   const ox = (i % cols) * (CW + 8), oy = Math.floor(i / cols) * (CH + 8);

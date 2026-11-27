@@ -2,7 +2,8 @@
 // Seviyenin çözülebildiğini ve bulunan en az mürekkebi gösterir.
 // Kullanım: node tools/solve.cjs [seviyeId] [--budget N] [--json]
 const Ph = require('../js/physics.js');
-const LEVELS = require('../js/levels.js');
+// LEVEL_FILE=dosya.json: levels.js yerine bu dosyadaki seviye(ler)i çöz (gen4 havuzunu puanlamak için)
+const LEVELS = process.env.LEVEL_FILE ? [].concat(JSON.parse(require('fs').readFileSync(process.env.LEVEL_FILE, 'utf8'))) : require('../js/levels.js');
 const args = process.argv.slice(2);
 const only = args.find(a => /^\d+$/.test(a));
 const bi = args.indexOf('--budget'), BUDGET = bi >= 0 ? +args[bi + 1] : 40000;

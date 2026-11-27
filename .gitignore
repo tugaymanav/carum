@@ -1,1 +1,3 @@
 tools/test-out/
+tools/gen-out/*
+!tools/gen-out/chapter4.jsonl
