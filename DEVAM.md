@@ -15,7 +15,9 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - Seviye araçları (24 Kas):
   - `node tools/solve-all.cjs [ilk-son | id,id]` — çözücüyü 8 paralel süreçte çalıştırır, solutions.json'a birleştirir; çizgisiz kazanılan seviyeyi uyarır.
     (1. adımın yerine bunu kullan: 100 seviye ≈ 10 dk.)
-  - `node tools/sheet.cjs ilk-son` — seviyeleri + çözüm yolunu tek PNG'de çizer (`tools/test-out/sheet-*.png`). Tasarım gözden geçirmek için.
+  - `node tools/sheet.cjs ilk-son [çıktı.png]` — seviyeleri + çözüm yolunu tek PNG'de çizer (`tools/test-out/sheet-*.png`). Tasarım gözden geçirmek için.
+    Tek seviyeyi büyük görmek: `SCALE=0.9 COLS=1 node tools/sheet.cjs 149-149 out.png` (virgüllü liste DESTEKLENMİYOR, takılır).
+  - `QUICK=1 node tools/browser-test.cjs` — yalnız arayüz kontrolleri (seviye döngüsünü atlar, ~1 dk).
   - `node tools/search3.cjs id "bölge;bölge" "x,y;x,y" [--save]` — çok çizgili çözüm arar: çizgiler sırayla kurulur, her biri bir ara noktaya
     nişanlanır (ışın araması). Rastgele çözücünün bulamadığı 2–3 çizgili seviyeler için; `SEED=n` ile farklı tohum. (`search2.cjs` daha zayıf eski sürüm.)
   - `node tools/reorder.cjs 25 [--dry]` — 25+ bölümlerini zorluğa göre (kolaydan zora) sıralar, id'leri + çözüm dosyalarını yeniden numaralar; ipuçlu seviye başta kalır.
@@ -55,8 +57,8 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   102/105/107 çözümü hareketli parçadan kaçarak kazanıyor. Kullanıcı oynayıp zorluk geri bildirimi verecek.
 
 - 121–150 (27 Kas): 30 taslak → 21'i ilk turda çözüldü, kalan 9 yeniden tasarlandı. Bölüm içi sıralama reorder.cjs 121 ile
-  yapıldı; sonra içerik + çözüm takasıyla Grand Clockwork 150'de (final) bırakıldı, en zor Gauntlet III 147'de.
-  Bulma oranları: Spring Timing %1–29, Warp Lines %0.3–41, Grand Clockwork %0.4–19. En zorlar: 140 Launch Warp %0.3, 139, 147, 149 (%0.4).
+  yapıldı; sonra içerik + çözüm takasıyla Grand Clockwork 150'de (final) bırakıldı (27 Kas: 147 Gauntlet III → Sky Hook ile değişti, aşağıya bak).
+  Bulma oranları: Spring Timing %1–29, Warp Lines %0.3–41, Grand Clockwork %0.4–19. En zorlar (ilk sürüm): 140 %0.3, 139, 147, 149 (%0.4) — 140 ve 147 27 Kas'ta yeniden yapıldı.
   122 Spring Patrol II'de yay şart değil (zamanlama + çizgi yetiyor) — tek istisna; diğer yay/portal seviyeleri --plain ile çözümsüz.
 - Tasarım dersleri: **düz yay kötü** (top dikey zıplar, çizgi fırlatışı değiştiremez) → eğik yay kullan. Top doğrudan yaya/portala
   düşmemeli (çizgisiz kazanma). Kapalı kutuda hedef + içinde portal çıkışı = portal kesin şart ve sağlam. Yay→yay zinciri kaotik.
@@ -69,11 +71,17 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - **Yol önizlemesi (26 Kas, kullanıcı kararı):** kullanıcı 31'e kadar oynadı, tam önizleme oyunu fazla kolaylaştırıyordu. Artık önizleme
   topun **ilk kez bir oyuncu çizgisine değdiği** ana kadar + ~0.3 s kuyruk (sekme yönü) gösterilir (physics.js `sim.lineTouch`).
   Tam yol yalnızca: öğretici seviyeler 1–10 (`TUTORIAL`), ipucu alınmış seviye. Kırmızıya giden yol X ile biter.
-- **Son atışın izi:** Drop sonrası (kaçırınca/Reset) topun gittiği yol düzenlemede kesikli turuncu iz olarak kalır; seviye değişince silinir.
+- **Deneme geçmişi (27 Kas, kullanıcı isteği):** son 5 atışın yolu (noktalı) + o atıştaki çizgiler (kesikli), her deneme kendi renginde
+  (renk deneme numarasına bağlı; `theme.history` paleti, gece temasında parlak). Yeni olan belirgin, eskiler soluk. Aynı çizgilerle tekrar
+  atış yeni deneme açmaz. Alanın altındaki şeritte "Tries" çipleri: dokununca yalnız o deneme + çizgi açıları, "↺ Restore" o çizgileri geri yükler.
+- **Açı ince ayarı (27 Kas):** çizgi seçiliyken aynı şeritte `−` açı `+` ve `×0.1 / ×1 / ×10` adımı (localStorage `carom.step`).
+  + = saat yönünün tersi (açı büyür). Basılı tutunca tekrarlar; klavyede ←/→. Engel/yasak bölgeye girecekse döndürmez (uyarı).
+  Şerit sabit yükseklikte (46 px) — seçim değişince oyun alanı zıplamaz.
 - **İpucu (💡, üst çubuk):** o seviyede tam yolu kalıcı açar. Jetonla (başlangıç 3, `carom.hints.v1`) ya da reklam izleyerek.
   Reklam şimdilik yer tutucu (`Ads.showRewarded`, 3 sn sayaç) — mobilde AdMob ödüllü reklamla değiştirilecek. Jeton kazanma yolu henüz yok
   (para kazanma konuşmasında karar verilecek). İpucu yıldızları kısıtlamıyor.
-- Test kancası: `Game.debugFull = true` tüm seviyelerde tam önizleme (browser-test seviye döngüsü bunu kullanır), `Game.resetHints()`.
+- Test kancası: `Game.debugFull = true` tüm seviyelerde tam önizleme (browser-test seviye döngüsü bunu kullanır), `Game.resetHints()`,
+  `Game.history`, `Game.solo`, `Game.select(i)`, `Game.rotate(derece)`, `Game.angle(i)`.
 - Çizgi geçersiz: 40 birimden kısa, topun başlangıcına değiyor, **taralı yasak bölgeye** değiyor, **duvar/kırmızı engelin içinden geçiyor**.
 - `maxLines`: üst çubukta "╱ kalan/toplam" çipi.
 - Yıldız: 3★ ≤ `star3` (yoksa sınırın %35'i), 2★ ≤ (star3 + sınır)/2, üstü 1★. `star3` = çözücünün en az mürekkebi × 1.5 (en fazla sınırın %85'i).
@@ -98,7 +106,18 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
   sıradaki seviye turuncu çerçeveli. Tarayıcı testi 100/100. Kullanıcının temaları görüp geri bildirim vermesi bekleniyor.
 - Görünen çizgi kalınlığı 6 (fizik 4), kırmızı dikenler fizik genişliğinden ~4 birim taşar — sezgisel tutarlılık için büyütme.
 - design/styles.html: eski 4 stil karşılaştırması (A Neon, B Paper, C Billiard, D Pastel). Yeni chapter temalarına fikir kaynağı.
-- Sıradaki: kullanıcı 121–150'yi oynasın (zorluk geri bildirimi, özellikle %0.3–0.4'lük 139/140/147/149). Sonra Chapter 4 ya da para kazanma.
+- 27 Kas kullanıcı geri bildirimi (iş PC): 139 tek yıldızla geçti; **140 imkânsız** gibiydi; **147 çok kolaydı** (tek çizgi 3★);
+  **149 en sevdiği bölüm** — "nasıl çözeceğimi anladım ama çizgileri doğru yere doğru açıyla koymak uğraştırdı". Bu mantıkta daha çok seviye istiyor.
+  - Ölçüm (rastgele çizgi yoklaması): eski 140 iki çizgide kazanır ama kazananların ±3 sağlamlığı ort. %6 (pratikte imkânsız);
+    149: kazanma %0.6, sağlamlık %22 (zor ama adil); eski 147: tek çizgi %100 sağlam.
+  - **"149 tarzı" tarif:** top kendiliğinden (ya da tek çizgiyle) **eğik yaya** düşer, yay fırlatır; hedef **kapalı kutuda**, yalnız havadaki
+    **portal ağzından** girilir; çizim alanı altta (noDraw üst kısım). Oyuncu ne yapacağını görür, zorluk açı/konum hassasiyetinde.
+    Hedef bant: rastgele 1–2 çizgide kazanma %0.4–1.5, kazananların sağlamlığı %20–50. Hareketli engel eklemek kazananı sıfırlıyor (kaotik).
+    Portal ağzını topun düşüş sütununa koyma (çizgisiz kazanır). Ağzın yerini `design.cjs --r 22 --yMin 100 --yMax 300` ile bul.
+  - Yeni **140 Launch Warp**: yay sağ altta, sola yukarı fırlatır; portal ağzı (284,155) → sol kutu. Bulma %8.8 (eski %0.3), 1–2 çizgi.
+  - Yeni **147 Sky Hook**: top iki yayın arasına düşer; çizgi topu sağ yaya yollar, yay portala (160,250 r20) fırlatır → sağ kutu. Bulma %0.5.
+  - Her ikisi --plain ile çözümsüz (portal şart).
+- Sıradaki: kullanıcı yeni 140/147'yi + geçmiş/açı düğmelerini denesin. Sonra 149 tarzında yeni seviyeler (Chapter 4?), ya da para kazanma.
 
 ## Sıradaki fikirler
 - Kullanıcı 25–100'ü denesin; zorluk eğrisi geri bildirimi (özellikle Chains/Master).

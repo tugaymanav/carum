@@ -5,7 +5,7 @@ const Ph = require('../js/physics.js'), LEVELS = require('../js/levels.js');
 const [a, b] = (process.argv[2] || '1-24').split('-').map(Number);
 const outPng = path.resolve(process.argv[3] || path.join(__dirname, 'test-out', `sheet-${a}-${b}.png`));
 const sols = JSON.parse(fs.readFileSync(path.join(__dirname, 'solutions.json'), 'utf8'));
-const S = 0.5, cols = 6, CW = 400 * S, CH = 700 * S + 22;
+const S = +process.env.SCALE || 0.5, cols = +process.env.COLS || 6, CW = 400 * S, CH = 700 * S + 22;
 const lvs = LEVELS.filter(l => l.id >= a && l.id <= (b || a));
 let svg = '';
 lvs.forEach((lv, i) => {

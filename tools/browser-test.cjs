@@ -123,6 +123,46 @@ const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, but
     await ev('Game.resetHints()');
   }
 
+  // i) deneme geçmişi (son 5) + açı ince ayarı (27 Kas)
+  {
+    await ev('Game.load(149)'); await sleep(80);
+    const base = sols[149].lines;
+    for (let k = 0; k < 6; k++) {
+      await ev(`Game.setLines(${JSON.stringify(base.map(q => q.map(p => [p[0] - k * 6, p[1]])))})`);
+      await ev('Game.drop()'); await sleep(900); await ev("document.getElementById('bGo').click()"); await sleep(60);
+    }
+    let H = await ev('Game.history');
+    check(`geçmiş en fazla 5 deneme, en yeni başta (${H.map(h => h.n)})`, H.length === 5 && H[0].n === 6 && H[4].n === 2 && H.every(h => h.lines === 2 && h.path > 5));
+    await ev('Game.drop()'); await sleep(500); await ev("document.getElementById('bGo').click()"); await sleep(60);
+    H = await ev('Game.history');
+    check(`aynı çizgilerle tekrar atış yeni deneme açmıyor (${H.map(h => h.n)})`, H.length === 5 && H[0].n === 6);
+    check('şeritte 5 çip', await ev("document.querySelectorAll('#hist .hc').length") === 5);
+    await shot('09-history');
+    await ev("document.querySelector('#hist .hc[data-n=\"4\"]').click()"); await sleep(60);
+    check('çipe dokununca tek deneme (solo 4)', await ev('Game.solo') === 4);
+    await shot('10-history-solo');
+    await ev("document.querySelector('#hist .hr').click()"); await sleep(60);
+    const got = JSON.parse(await L()), want = base.map(q => q.map(p => [p[0] - 18, p[1]]));
+    check('Restore: 4. denemenin çizgileri geri geldi', JSON.stringify(got) === JSON.stringify(want) && await ev('Game.solo') === 0);
+    // açı düğmeleri
+    await ev('Game.load(1)'); await ev('Game.setLines([[[80,300],[260,380]]])'); await ev('Game.select(0)'); await sleep(60);
+    check('çizgi seçiliyken açı şeridi görünür', await ev("!document.getElementById('rot').classList.contains('hidden') && document.getElementById('hist').classList.contains('hidden')"));
+    const press = id => ev(`(()=>{const b=document.getElementById('${id}');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));})()`);
+    const step = v => ev(`document.querySelector('.steps button[data-s="${v}"]').click()`);
+    const ang = () => ev('Game.angle(0)');
+    const a0 = await ang(), L0 = len(JSON.parse(await L())[0]);
+    await step(1); await press('bRotR'); const a1 = await ang();
+    await step(0.1); await press('bRotR'); const a2 = await ang();
+    await step(10); await press('bRotL'); await press('bRotL'); const a3 = await ang();
+    const d = (x, y) => Math.round((x - y) * 10) / 10;
+    check(`+1° → ${a0}→${a1}, ×0.1 → ${a2}, ×10 iki kez − → ${a3}`, d(a1, a0) === 1 && d(a2, a1) === 0.1 && d(a2, a3) === 20);
+    check('döndürmede uzunluk sabit', Math.abs(len(JSON.parse(await L())[0]) - L0) < 0.01);
+    check(`açı göstergesi "${await ev("document.getElementById('angle').textContent")}"`, await ev("document.getElementById('angle').textContent") === a3.toFixed(1) + '°');
+    await step(1);
+    await shot('11-rotate');
+  }
+  if (process.env.QUICK) { console.log('hatalar:', errors.length ? errors : 'yok'); br.kill(); process.exit(0); }
+
   // Seviye döngüsünde tüm yol kontrol edilir (çözümün hedefe vardığı)
   await ev('Game.debugFull = true');
   // 2) Her seviye çözücü çizgileriyle

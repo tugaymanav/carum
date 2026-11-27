@@ -39,7 +39,15 @@
 
   // ---- Durum ----
   let level = null, lines = [], sim = null, state = 'edit', trail = [], acc = 0, last = 0, flash = 0;
-  let ghost = [], runPath = [];   // ghost: son atışın yolu (düzenlemede soluk iz), runPath: süren atış
+  let ghost = [], runPath = [];   // ghost: son atışın yolu, runPath: süren atış
+  // Deneme geçmişi (27 Kas): son HIST_MAX atışın yolu + o atıştaki çizgiler, her biri kendi renginde (renk deneme numarasına bağlı).
+  // solo = tek gösterilen denemenin numarası (0 = hepsi); solo modunda çizgilerin açıları yazılır ve çizgiler geri yüklenebilir.
+  const HIST_MAX = 5;
+  let history = [], attemptNo = 0, solo = 0, dropLines = [];
+  // Açı ince ayarı: − / + düğmeleri rotStep derece döndürür (×0.1 / ×1 / ×10)
+  const STEP_KEY = 'carom.step';
+  let rotStep = 1;
+  try { rotStep = [0.1, 1, 10].includes(+localStorage.getItem(STEP_KEY)) ? +localStorage.getItem(STEP_KEY) : 1; } catch (e) {}
   let sel = -1;          // seçili çizgi
   let drag = null;       // {mode:'draw'|'rot'|'move', ...}
   let scale = 1, ox = 0, oy = 0, dpr = 1;
@@ -94,20 +102,30 @@
 
   // ---- Seviye ----
   function load(id) {
-    level = LEVELS.find(l => l.id === id); lines = []; drag = null; sel = -1; runPath = []; ghost = []; toEdit();
+    level = LEVELS.find(l => l.id === id); lines = []; drag = null; sel = -1; runPath = []; ghost = [];
+    history = []; attemptNo = 0; solo = 0; toEdit(); renderHist();
     $('menu').classList.add('hidden'); $('win').classList.add('hidden'); $('play').classList.remove('hidden');
     $('lvNum').textContent = level.id; $('lvName').textContent = level.name;
     $('hint').textContent = level.hint || '';
     resize(); updateUI();
   }
   function toEdit() {
-    if (runPath.length > 1) ghost = runPath;   // biten/durdurulan atışın yolu soluk iz olarak kalır
+    if (runPath.length > 1) {   // biten/durdurulan atış geçmişe girer (aynı çizgilerle tekrar atış öncekinin yerine geçer)
+      ghost = runPath;
+      const same = history[0] && JSON.stringify(history[0].lines) === JSON.stringify(dropLines);
+      const h = { n: same ? history[0].n : ++attemptNo, path: runPath, lines: dropLines };
+      if (same) history[0] = h; else history.unshift(h);
+      if (history.length > HIST_MAX) history.length = HIST_MAX;
+      if (solo && !history.some(x => x.n === solo)) solo = 0;
+      renderHist();
+    }
     runPath = []; state = 'edit'; sim = null; trail = [];
     $('bGo').textContent = 'Drop'; $('bGo').classList.remove('reset');
   }
   function drop() {
     if (state !== 'edit' || !level) return;
     drag = null; sel = -1; updateUI();
+    dropLines = lines.map(s => s.map(p => [...p]));
     sim = Ph.create(level, lines); state = 'run'; trail = []; acc = 0; runPath = [[sim.x, sim.y]];
     $('bGo').textContent = 'Reset'; $('bGo').classList.add('reset');
     $('hint').textContent = '';
@@ -122,7 +140,55 @@
     hb.classList.toggle('hidden', level.id <= TUTORIAL || level.preview === Infinity);   // tam önizlemeli seviyede ipucu gereksiz
     hb.classList.toggle('on', hinted(level.id));
     $('hintCount').textContent = hinted(level.id) ? '✓' : hints.tokens;
+    const rotOn = sel >= 0 && state === 'edit';
+    $('rot').classList.toggle('hidden', !rotOn); $('hist').classList.toggle('hidden', rotOn);
+    if (rotOn) $('angle').textContent = angleF(lines[sel]).toFixed(1) + '°';
   }
+
+  // ---- Deneme geçmişi ----
+  const HIST_PAL = ['#ff7a3d', '#e84a8f', '#8b5cf6', '#d4a000', '#9c6644'];
+  const histColor = n => (window.Themes.themeOf(level.id).history || HIST_PAL)[(n - 1) % HIST_MAX];
+  function renderHist() {
+    const el = $('hist');
+    if (!history.length) { el.innerHTML = '<span class="tip">Tap a line to fine-tune its angle</span>'; return; }
+    el.innerHTML = '<small>Tries</small>' + history.slice().reverse().map(h =>
+      `<button class="hc${solo === h.n ? ' on' : solo ? ' dim' : ''}" data-n="${h.n}" style="--c:${histColor(h.n)}">${h.n}</button>`).join('')
+      + (solo ? '<button class="hr" data-restore="1">↺ Restore</button>' : '');
+  }
+  $('hist').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || state === 'run') return;
+    if (b.dataset.restore) {
+      const h = history.find(x => x.n === solo); if (!h) return;
+      lines = h.lines.map(s => s.map(p => [...p])); sel = -1; solo = 0;
+      updateUI(); renderHist(); toast(`Lines from try ${h.n} restored`, true); return;
+    }
+    const n = +b.dataset.n; solo = solo === n ? 0 : n; renderHist();
+  });
+
+  // ---- Açı ince ayarı ----
+  // + = saat yönünün tersine (ekrandaki açı büyür), − = saat yönünde. Döndürme merkez etrafında, uzunluk sabit.
+  function rotateSel(deg) {
+    if (state !== 'edit' || sel < 0) return false;
+    const s = lines[sel], a = Math.atan2(s[1][1] - s[0][1], s[1][0] - s[0][0]) - deg * Math.PI / 180;
+    const n = rotated(s, 1, a);
+    if (!validSeg(n)) { toast("Blocked — can't rotate there"); return false; }
+    lines[sel] = n; updateUI(); return true;
+  }
+  function holdRepeat(btn, fn) {   // basılı tutunca tekrar eder
+    let t1 = 0, t2 = 0;
+    const stop = () => { clearTimeout(t1); clearInterval(t2); };
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault(); stop();
+      if (fn()) t1 = setTimeout(() => { t2 = setInterval(() => { if (!fn()) stop(); }, 60); }, 380);
+    });
+    for (const k of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(k, stop);
+  }
+  holdRepeat($('bRotL'), () => rotateSel(-rotStep));
+  holdRepeat($('bRotR'), () => rotateSel(rotStep));
+  const steps = [...document.querySelectorAll('.steps button')];
+  const showStep = () => steps.forEach(b => b.classList.toggle('on', +b.dataset.s === rotStep));
+  steps.forEach(b => b.onclick = () => { rotStep = +b.dataset.s; showStep(); try { localStorage.setItem(STEP_KEY, rotStep); } catch (e) {} });
+  showStep();
 
   // ---- İpucu akışı ----
   function grantHint() {
@@ -168,7 +234,9 @@
   const validSeg = s => Ph.validLine(level, s[0], s[1]);
   const inZone = p => (level.noDraw || []).some(r => p[0] >= r[0] && p[0] <= r[0] + r[2] && p[1] >= r[1] && p[1] <= r[1] + r[3]);
   const maxLines = () => level.maxLines || Infinity;
-  const angleOf = s => { let a = Math.atan2(-(s[1][1] - s[0][1]), s[1][0] - s[0][0]) * 180 / Math.PI; return Math.round((a + 360) % 180); };
+  // Ekrandaki açı (0–180, saat yönünün tersine), 0.1° hassasiyet; etiketlerde tam sayıysa ondalıksız
+  const angleF = s => { const a = Math.atan2(-(s[1][1] - s[0][1]), s[1][0] - s[0][0]) * 180 / Math.PI, r = Math.round(((a % 180) + 180) % 180 * 10) / 10; return r >= 180 ? 0 : r; };
+  const fmtAng = s => { const a = angleF(s); return (Number.isInteger(a) ? a : a.toFixed(1)) + '°'; };
   const center = s => [(s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2];
   const snap = (ang, e) => { const st = (e && e.shiftKey ? 15 : 1) * Math.PI / 180; return Math.round(ang / st) * st; };
   // i ucunu verilen açıya getirerek merkez etrafında döndür
@@ -224,7 +292,7 @@
       const s = lines[sel], c = center(s);
       if (Math.hypot(p[0] - c[0], p[1] - c[1]) < 4) return;
       const n = rotated(s, drag.i, snap(Math.atan2(p[1] - c[1], p[0] - c[0]), e));
-      if (validSeg(n)) lines[sel] = n;
+      if (validSeg(n)) { lines[sel] = n; updateUI(); }
     } else if (drag.mode === 'move') {
       const dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
       const n = drag.orig.map(q => [q[0] + dx, q[1] + dy]);
@@ -253,7 +321,7 @@
     e.preventDefault();
     const s = lines[sel], a = Math.atan2(s[1][1] - s[0][1], s[1][0] - s[0][0]) + Math.sign(e.deltaY) * (e.shiftKey ? 15 : 3) * Math.PI / 180;
     const n = rotated(s, 1, a);
-    if (validSeg(n)) lines[sel] = n;
+    if (validSeg(n)) { lines[sel] = n; updateUI(); }
   }, { passive: false });
 
   // ---- Düğmeler ----
@@ -274,6 +342,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('bUndo').onclick();
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel >= 0) $('bUndo').onclick();
     if (e.key === 'Escape') { sel = -1; updateUI(); }
+    if (sel >= 0 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); rotateSel(e.key === 'ArrowRight' ? rotStep : -rotStep); }
   });
 
   // ---- Döngü ----
@@ -375,6 +444,20 @@
       drawSeg(Ph.poseAt(o, simT));
     }
 
+    // deneme geçmişi (yalnızca düzenlemede): eskiden yeniye, yeni olan en belirgin. Çizgiler kesikli, yol noktalı, sonu halka.
+    const shown = state === 'edit' ? (solo ? history.filter(h => h.n === solo) : history) : [];
+    for (let i = shown.length - 1; i >= 0; i--) {
+      const h = shown[i], rank = history.indexOf(h), path = h.path;
+      ctx.globalAlpha = solo ? 1 : [0.95, 0.7, 0.55, 0.42, 0.32][rank];
+      ctx.strokeStyle = histColor(h.n); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 4; ctx.setLineDash([9, 7]);
+      for (const q of h.lines) seg(q);
+      ctx.lineWidth = rank === 0 || solo ? 3 : 2.4; ctx.setLineDash([2, 7]);
+      ctx.beginPath(); ctx.moveTo(path[0][0], path[0][1]); for (const q of path) ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.setLineDash([]);
+      const e = path[path.length - 1]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(e[0], e[1], P.R * .8, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
     // oyuncu çizgileri
     lines.forEach((s, k) => D.line(ctx, T, s, k === sel && state === 'edit', LINE_VIS));
 
@@ -384,7 +467,7 @@
       if (ok) D.line(ctx, T, s, false, LINE_VIS);
       else { ctx.strokeStyle = T.lineBad; ctx.lineWidth = LINE_VIS; ctx.lineCap = 'round'; ctx.setLineDash([8, 8]); seg(s); ctx.setLineDash([]); }
       ctx.fillStyle = T.line; ctx.beginPath(); ctx.arc(s[0][0], s[0][1], 5, 0, 7); ctx.fill();
-      if (L > 10) label(`${angleOf(s)}°`, (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 - 20);
+      if (L > 10) label(fmtAng(s), (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 - 20);
     }
 
     // seçili çizgi: döndürme çemberi + uç tutamakları
@@ -399,15 +482,11 @@
         ctx.beginPath(); ctx.arc(q[0], q[1], 10, 0, 7); ctx.fill(); ctx.stroke();
         ctx.fillStyle = T.handleEdge; ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.fill();
       }
-      if (drag && drag.mode === 'rot') label(`${angleOf(s)}°`, c[0], c[1] - 22);
+      if (drag && drag.mode === 'rot') label(fmtAng(s), c[0], c[1] - 22);
     }
+    // tek deneme gösterilirken o denemenin çizgilerinin açıları
+    if (solo && state === 'edit') for (const h of shown) for (const q of h.lines) { const c = center(q); label(fmtAng(q), c[0], c[1] + 20); }
 
-    // son atışın izi (yalnızca düzenleme sırasında): kesikli, topun renginde, sonu küçük halka
-    if (state === 'edit' && ghost.length > 1) {
-      ctx.strokeStyle = T.ghost; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([2, 7]);
-      ctx.beginPath(); ctx.moveTo(ghost[0][0], ghost[0][1]); for (const q of ghost) ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.setLineDash([]);
-      const e = ghost[ghost.length - 1]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(e[0], e[1], P.R * .8, 0, 7); ctx.stroke();
-    }
 
     // yol önizlemesi (yalnızca düzenleme sırasında)
     if (state === 'edit') {
@@ -443,6 +522,8 @@
     get lines() { return lines; }, get sel() { return sel; },
     get preview() { if (level) computePreview(); return { dots: prevDots.length, end: prevEnd, last: prevDots[prevDots.length - 1] }; },
     get state() { return state; }, get level() { return level; }, get ghost() { return ghost.length; },
+    get history() { return history.map(h => ({ n: h.n, lines: h.lines.length, path: h.path.length })); },
+    get solo() { return solo; }, select(i) { sel = i; updateUI(); }, rotate: d => rotateSel(d), angle: i => angleF(lines[i]),
     set debugFull(v) { debugFull = v; prevKey = ''; }, get hints() { return JSON.parse(JSON.stringify(hints)); },
     resetHints() { hints = { tokens: HINT_START, used: [] }; persistHints(); if (level) updateUI(); },
   };
