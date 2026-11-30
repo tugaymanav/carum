@@ -180,3 +180,10 @@ Web önce (vanilla JS + canvas, derleme yok), sonra mobil. Arayüz İngilizce. A
 - Mağaza alt başlığını kesinleştir.
 - Ses, hedefe girişte efekt, daha çok seviye, farklı yüzeyler (yapışkan/buz), rüzgâr bölgesi, bumper için düşük hızlı tasarım.
 - Mobil: Capacitor ile sarma (kod dokunmatik + dikey ekran uyumlu).
+
+## Telefonda oynama: PWA (30 Kas)
+- Oyun artık PWA: `manifest.webmanifest`, `sw.js` (service worker), `icons/` (180/192/512 PNG). `index.html` service worker'ı yalnız http(s) üzerinde kaydeder (file:// ile açınca eskisi gibi çalışır).
+- Yayın: GitHub Pages (dal `levels-100`, kök) → `https://tugaymanav.github.io/carum/`. iPhone Safari'de bir kez internetle aç → Paylaş → Ana Ekrana Ekle → sonra uçak modunda da açılır.
+- `sw.js` önce ağı dener (3 sn), olmazsa önbellekten açar; push'tan sonra telefon bir sonraki internetli açılışta yeni sürümü alır.
+- **Yeni JS/CSS/font dosyası eklenirse `sw.js` içindeki `DOSYALAR` listesine de ekle**, yoksa çevrimdışıyken bulunamaz.
+- Ana ekrandaki uygulamanın kaydı (localStorage) Safari'dekinden ayrıdır.

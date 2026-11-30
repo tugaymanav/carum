@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#fff4ec">
 <title>Carom: Line Physics Puzzle</title>
+<!-- Telefona uygulama gibi kurulum + çevrimdışı oyun (PWA): manifest.webmanifest, sw.js -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Carom">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -102,5 +109,9 @@
   <script src="js/themes.js"></script>
   <script src="js/solutions.js"></script>
   <script src="js/game.js"></script>
+  <script>
+    // file:// ile açınca service worker çalışmaz; yalnız http(s) üzerinde kaydet.
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+  </script>
 </body>
 </html>
